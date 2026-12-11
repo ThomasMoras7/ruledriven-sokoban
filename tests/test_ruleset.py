@@ -1,9 +1,40 @@
-from ruledriven_sokoban.ruleset import Ruleset
+import pytest
+
+from ruledriven_sokoban.ruleset import DEFAULT_RULESET, InvalidRuleset, Rule, Ruleset
 
 
 def test_ruleset_round_trip() -> None:
-    data = {"name": "default", "version": 1, "rules": [{"when": "box_ahead", "then": "push"}]}
+    data = {
+        "name": "default",
+        "version": 1,
+        "rules": [{"when": "box_ahead", "then": "push"}],
+    }
 
-    ruleset = Ruleset.from_dict(data)
+    assert Ruleset.from_dict(data).to_dict() == data
 
-    assert ruleset.to_dict() == data
+
+def test_unknown_condition_is_rejected() -> None:
+    with pytest.raises(InvalidRuleset, match="Unknown condition"):
+        Rule(when="moon_phase", then="move")
+
+
+def test_unknown_action_is_rejected() -> None:
+    with pytest.raises(InvalidRuleset, match="Unknown action"):
+        Rule(when="always", then="jump")
+
+
+def test_missing_keys_are_reported() -> None:
+    with pytest.raises(InvalidRuleset, match="Missing"):
+        Ruleset.from_dict({"rules": [{"when": "always"}]})
+
+
+def test_rule_limit_is_enforced() -> None:
+    with pytest.raises(InvalidRuleset, match="at most"):
+        Ruleset(rules=tuple(Rule(when="always", then="move") for _ in range(21)))
+
+
+def test_starter_ruleset_has_priority_order() -> None:
+    conditions = [rule.when for rule in DEFAULT_RULESET.rules]
+
+    assert conditions[0] == "box_ahead"
+    assert conditions[-1] == "always"

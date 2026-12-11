@@ -1,0 +1,104 @@
+from ruledriven_sokoban.engine import run
+from ruledriven_sokoban.puzzle import POC_LAYOUT, POC_PUZZLE, parse_layout
+from ruledriven_sokoban.ruleset import DEFAULT_RULESET, Rule, Ruleset
+
+
+def test_starter_ruleset_solves_the_puzzle() -> None:
+    result = run(POC_PUZZLE, DEFAULT_RULESET)
+
+    assert result.status == "won"
+    assert result.ticks == 10
+    assert result.frames[0].tick == 0
+    assert len(result.frames) == result.ticks + 1
+    assert set(result.frames[-1].boxes) == set(POC_PUZZLE.targets)
+
+
+def test_empty_ruleset_stops_at_once() -> None:
+    result = run(POC_PUZZLE, Ruleset(name="Empty"))
+
+    assert result.status == "stuck"
+    assert result.ticks == 0
+    assert len(result.frames) == 1
+
+
+def test_wait_rule_reaches_the_tick_limit() -> None:
+    result = run(POC_PUZZLE, Ruleset(rules=(Rule(when="always", then="wait"),)), max_ticks=5)
+
+    assert result.status == "limit"
+    assert result.ticks == 5
+    assert len(result.frames) == 6
+
+
+def test_rule_order_changes_the_result() -> None:
+    moving_first = Ruleset(
+        rules=(
+            Rule(when="always", then="move"),
+            Rule(when="box_ahead", then="push"),
+        )
+    )
+
+    result = run(POC_PUZZLE, moving_first)
+
+    assert result.status == "limit"
+
+
+def test_same_ruleset_gives_the_same_run() -> None:
+    first = run(POC_PUZZLE, DEFAULT_RULESET)
+    second = run(POC_PUZZLE, DEFAULT_RULESET)
+
+    assert first == second
+
+
+def test_wall_ahead_turns_the_robot() -> None:
+    ruleset = Ruleset(rules=(Rule(when="always", then="turn_right"),))
+
+    result = run(POC_PUZZLE, ruleset, max_ticks=4)
+
+    assert [frame.facing for frame in result.frames] == ["E", "S", "W", "N", "E"]
+
+
+def test_turn_left_action() -> None:
+    result = run(POC_PUZZLE, Ruleset(rules=(Rule(when="always", then="turn_left"),)), max_ticks=1)
+
+    assert result.frames[1].facing == "N"
+
+
+def test_solved_puzzle_wins_before_the_first_tick() -> None:
+    puzzle = parse_layout(("#####", "#R* #", "#####"), id="solved", name="Solved")
+
+    result = run(puzzle, Ruleset())
+
+    assert result.status == "won"
+    assert result.ticks == 0
+    assert len(result.frames) == 1
+
+
+def test_target_ahead_condition() -> None:
+    puzzle = parse_layout(("#####", "#RT #", "#b  #", "#####"), id="target", name="Target")
+    ruleset = Ruleset(
+        rules=(Rule(when="target_ahead", then="turn_left"), Rule(when="always", then="move"))
+    )
+
+    result = run(puzzle, ruleset, max_ticks=1)
+
+    assert result.frames[1].robot == puzzle.robot
+    assert result.frames[1].facing == "N"
+
+
+def test_blocked_push_leaves_the_box_in_place() -> None:
+    puzzle = parse_layout(("#####", "#Rb##", "#T  #", "#####"), id="blocked", name="Blocked")
+
+    result = run(puzzle, Ruleset(rules=(Rule(when="always", then="push"),)), max_ticks=1)
+
+    assert result.frames[1].robot == (1, 1)
+    assert result.frames[1].boxes == ((2, 1),)
+    assert result.status == "limit"
+
+
+def test_blocked_move_keeps_the_robot_in_place() -> None:
+    puzzle = parse_layout(POC_LAYOUT, id="facing-wall", name="Facing a wall", facing="N")
+
+    result = run(puzzle, Ruleset(rules=(Rule(when="always", then="move"),)), max_ticks=1)
+
+    assert result.frames[1].robot == (1, 1)
+    assert result.frames[1].facing == "N"

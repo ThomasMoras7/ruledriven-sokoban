@@ -1,32 +1,111 @@
 """Ruleset model: the only source of the robot's behaviour."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from typing import Any
 
-# TODO: replace the loose dicts by a strict JSON schema.
-Rule = dict[str, Any]
+CONDITION_LABELS = {
+    "box_ahead": "a box is ahead",
+    "wall_ahead": "a wall is ahead",
+    "target_ahead": "a target is ahead",
+    "always": "always",
+}
+ACTION_LABELS = {
+    "push": "push the box",
+    "move": "move forward",
+    "turn_right": "turn right",
+    "turn_left": "turn left",
+    "wait": "wait",
+}
+CONDITIONS = tuple(CONDITION_LABELS)
+ACTIONS = tuple(ACTION_LABELS)
+MAX_RULES = 20
+
+# The single source the UI reads for its selects.
+CATALOG = {
+    "conditions": [{"value": value, "label": label} for value, label in CONDITION_LABELS.items()],
+    "actions": [{"value": value, "label": label} for value, label in ACTION_LABELS.items()],
+    "max_rules": MAX_RULES,
+}
+
+
+class InvalidRuleset(ValueError):
+    """Raised when a ruleset cannot be read."""
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One ordered rule: when the condition holds, run the action."""
+
+    when: str
+    then: str
+
+    def __post_init__(self) -> None:
+        if self.when not in CONDITIONS:
+            raise InvalidRuleset(
+                f"Unknown condition '{self.when}'. Use one of: {', '.join(CONDITIONS)}."
+            )
+        if self.then not in ACTIONS:
+            raise InvalidRuleset(
+                f"Unknown action '{self.then}'. Use one of: {', '.join(ACTIONS)}."
+            )
+
+    def to_dict(self) -> dict[str, str]:
+        return {"when": self.when, "then": self.then}
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "Rule":
+        if not isinstance(data, dict):
+            raise InvalidRuleset("Each rule must be an object with 'when' and 'then'.")
+        missing = {"when", "then"} - set(data)
+        if missing:
+            raise InvalidRuleset(f"Each rule needs 'when' and 'then'. Missing: {', '.join(sorted(missing))}.")
+        return cls(when=str(data["when"]), then=str(data["then"]))
 
 
 @dataclass(frozen=True)
 class Ruleset:
-    """Ordered rules the robot follows. Same ruleset, same result."""
+    """Ordered rules. The first rule that matches wins, on every tick."""
 
-    name: str
+    name: str = "Custom"
     version: int = 1
     rules: tuple[Rule, ...] = field(default_factory=tuple)
+
+    def __post_init__(self) -> None:
+        if not self.name:
+            raise InvalidRuleset("The ruleset needs a name.")
+        if len(self.rules) > MAX_RULES:
+            raise InvalidRuleset(f"A ruleset holds at most {MAX_RULES} rules.")
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "version": self.version,
-            "rules": list(self.rules),
+            "rules": [rule.to_dict() for rule in self.rules],
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Ruleset":
-        """Build a ruleset from raw data. Validation is not implemented yet."""
+    def from_dict(cls, data: Any) -> "Ruleset":
+        if not isinstance(data, dict):
+            raise InvalidRuleset("The ruleset must be a JSON object.")
+        raw_rules = data.get("rules", [])
+        if not isinstance(raw_rules, list):
+            raise InvalidRuleset("'rules' must be a list.")
+        if len(raw_rules) > MAX_RULES:
+            raise InvalidRuleset(f"A ruleset holds at most {MAX_RULES} rules.")
         return cls(
-            name=data["name"],
-            version=data.get("version", 1),
-            rules=tuple(data.get("rules", ())),
+            name=str(data.get("name", "Custom")),
+            version=int(data.get("version", 1)),
+            rules=tuple(Rule.from_dict(item) for item in raw_rules),
         )
+
+
+DEFAULT_RULESET = Ruleset(
+    name="Wall follower",
+    rules=(
+        Rule(when="box_ahead", then="push"),
+        Rule(when="wall_ahead", then="turn_right"),
+        Rule(when="always", then="move"),
+    ),
+)
