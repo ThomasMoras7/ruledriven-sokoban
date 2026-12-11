@@ -37,10 +37,6 @@ body {
 }
 
 .header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
   margin-bottom: 22px;
 }
 
@@ -48,40 +44,6 @@ h1 {
   margin: 0;
   font-size: clamp(24px, 4vw, 34px);
   letter-spacing: -0.02em;
-}
-
-.subtitle {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.badge {
-  flex-shrink: 0;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.badge-running {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: transparent;
-}
-
-.badge-won {
-  color: #0c2a19;
-  background: var(--target);
-  border-color: transparent;
-}
-
-.badge-failed {
-  color: #2a0d0d;
-  background: var(--danger);
-  border-color: transparent;
 }
 
 .layout {
@@ -111,12 +73,6 @@ h2 {
   margin: 0;
   font-size: 17px;
   letter-spacing: 0.01em;
-}
-
-.tick {
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }
 
 .board-wrap {
@@ -231,13 +187,6 @@ h2 {
 .target-swatch {
   border: 2px dashed rgba(74, 222, 128, 0.65);
   border-radius: 50%;
-}
-
-.goal {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
 }
 
 .controls {
@@ -396,19 +345,8 @@ select {
   text-align: center;
 }
 
-.footer {
-  margin-top: 26px;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
-}
-
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: 1fr;
-  }
-
-  .header {
-    flex-direction: column;
   }
 }

@@ -28,9 +28,6 @@ export function Board({ puzzle, frame }: Props) {
       const isWall = walls.has(key);
       const onTarget = targets.has(key);
       const classes = ["cell", isWall ? "wall" : "floor"];
-      if (onTarget) {
-        classes.push("has-target");
-      }
       cells.push(
         <div key={key} className={classes.join(" ")}>
           {!isWall && onTarget && <span className="target" />}

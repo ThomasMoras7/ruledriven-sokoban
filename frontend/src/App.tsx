@@ -6,12 +6,6 @@ import { Board } from "./components/Board";
 import { RulesEditor } from "./components/RulesEditor";
 import type { Catalog, Puzzle, Rule, Ruleset, RunResult } from "./types";
 
-const STATUS_LABEL: Record<RunResult["status"], string> = {
-  won: "Solved",
-  stuck: "Stuck",
-  limit: "Out of time",
-};
-
 const TICK_DELAY_MS = 320;
 
 function messageOf(caught: unknown): string {
@@ -64,8 +58,6 @@ export default function App() {
 
   const frame = result?.frames[frameIndex] ?? null;
   const finished = result !== null && frameIndex >= result.frames.length - 1;
-  const badge = !result ? "Ready" : playing ? "Running" : finished ? STATUS_LABEL[result.status] : "Paused";
-  const tone = !result || !finished ? (playing ? "running" : "idle") : result.status === "won" ? "won" : "failed";
 
   function currentRuleset(): Ruleset {
     return { name: "Custom", version: 1, rules };
@@ -137,21 +129,12 @@ export default function App() {
   return (
     <div className="app">
       <header className="header">
-        <div>
-          <h1>Ruledriven Sokoban</h1>
-          <p className="subtitle">The robot moves alone. You write the rules it obeys.</p>
-        </div>
-        <span className={`badge badge-${tone}`}>{badge}</span>
+        <h1>Ruledriven Sokoban</h1>
       </header>
 
       {puzzle && catalog ? (
         <main className="layout">
           <section className="panel">
-            <div className="panel-head">
-              <h2>{puzzle.name}</h2>
-              <span className="tick">Tick {frame?.tick ?? 0}</span>
-            </div>
-
             <div className="board-wrap">
               <Board puzzle={puzzle} frame={frame} />
             </div>
@@ -167,8 +150,6 @@ export default function App() {
                 <span className="swatch target-swatch" /> Target
               </li>
             </ul>
-
-            <p className="goal">Goal: push the box onto the target. The robot never thinks: it applies rule 1, then rule 2, and so on.</p>
 
             <div className="controls">
               <button type="button" onClick={togglePlay} disabled={puzzle === null}>
@@ -192,19 +173,16 @@ export default function App() {
                 {result.message}
               </p>
             )}
-            {!error && (!result || !finished) && (
-              <p className="status-line">Watch the robot, then change a rule to see what happens.</p>
-            )}
           </section>
 
           <section className="panel">
             <div className="panel-head">
               <h2>Rules</h2>
               <button type="button" className="ghost" onClick={loadStarterRules} disabled={starterRules.length === 0}>
-                Starter rules
+                Defaults
               </button>
             </div>
-            <p className="muted">On every tick, the robot applies the first rule that matches. The active rule is highlighted.</p>
+            <p className="muted">The first matching rule wins at each tick.</p>
             <RulesEditor
               rules={rules}
               catalog={catalog}
@@ -217,7 +195,6 @@ export default function App() {
         <p className="loading">{error ?? "Loading the puzzle…"}</p>
       )}
 
-      <footer className="footer">POC: one puzzle, one ruleset, one playable proof.</footer>
     </div>
   );
 }

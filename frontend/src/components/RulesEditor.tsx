@@ -96,7 +96,7 @@ export function RulesEditor({ rules, catalog, activeIndex, onChange }: Props) {
         ))}
       </ol>
 
-      {rules.length === 0 && <p className="empty-rules">No rules yet. The robot will not move.</p>}
+      {rules.length === 0 && <p className="empty-rules">No rules.</p>}
 
       <button
         type="button"
