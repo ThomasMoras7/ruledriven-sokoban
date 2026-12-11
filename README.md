@@ -1,21 +1,41 @@
 # Ruledriven Sokoban
 
-A daily Sokoban puzzle. You do not move the robot: you write the rules it obeys.
+A daily Sokoban puzzle where you do not move the robot: you write the rules it
+obeys. This repository holds the POC. It proves that one ruleset can solve one
+puzzle in a playable UI.
 
-The rules are data, not code. A seed and a ruleset always give the same puzzle
-and the same run.
+The rules are data, not code. A ruleset always gives the same run.
 
-## Layout
+## What the POC does
 
-| Path | Content |
-|------|---------|
-| `src/ruledriven_sokoban/engine.py` | Deterministic engine (skeleton) |
-| `src/ruledriven_sokoban/ruleset.py` | Ruleset model |
-| `src/ruledriven_sokoban/api/` | FastAPI app |
-| `frontend/` | React + Vite + TypeScript |
-| `tests/` | Pytest tests |
+- One fixed puzzle.
+- An ordered ruleset: the robot applies the first matching rule on every tick.
+- A deterministic engine. The same ruleset always gives the same run.
+- A React UI to edit rules, play the run, or watch it tick by tick.
 
-## Run
+Rules look like this:
+
+| Rule | Condition | Action |
+|------|-----------|--------|
+| 1 | a box is ahead | push the box |
+| 2 | a wall is ahead | turn right |
+| 3 | always | move forward |
+
+This "wall follower" ruleset walks the room clockwise and pushes the box onto
+the target in 10 ticks. Change the order or remove a rule to see the robot
+fail.
+
+Not in the POC: procedural generation, solver, database, accounts.
+
+## Run with Docker
+
+```sh
+docker compose up --build
+```
+
+Open <http://127.0.0.1:8000>. The Dockerfile builds the UI, then serves it from the API.
+
+## Run in development
 
 Backend:
 
@@ -25,7 +45,7 @@ python -m venv .venv
 .venv/Scripts/uvicorn ruledriven_sokoban.api.main:app --reload
 ```
 
-Frontend:
+Frontend (second terminal):
 
 ```sh
 cd frontend
@@ -33,15 +53,59 @@ npm install
 npm run dev
 ```
 
-Tests:
+Open <http://127.0.0.1:5173>. Vite proxies `/api` to the backend.
+
+## Tests
 
 ```sh
-.venv/Scripts/pytest
+.venv/Scripts/pytest        # Linux/macOS: .venv/bin/pytest
+cd frontend && npm run build
 ```
 
-Full stack with PostgreSQL:
+## API
 
-```sh
-cp .env.example .env
-docker compose up --build
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/health` | Service status |
+| GET | `/api/puzzle` | The fixed POC puzzle |
+| GET | `/api/ruleset/default` | The starter ruleset |
+| GET | `/api/catalog` | Conditions and actions the UI can offer |
+| POST | `/api/run` | Run a ruleset and return every frame |
+
+`POST /api/run` body:
+
+```json
+{
+  "ruleset": {
+    "name": "Wall follower",
+    "version": 1,
+    "rules": [
+      { "when": "box_ahead", "then": "push" },
+      { "when": "wall_ahead", "then": "turn_right" },
+      { "when": "always", "then": "move" }
+    ]
+  }
+}
 ```
+
+Conditions: `box_ahead`, `wall_ahead`, `target_ahead`, `always`.
+Actions: `push`, `move`, `turn_right`, `turn_left`, `wait`.
+
+A run ends with `won`, `stuck` (no rule matches) or `limit` (tick budget).
+
+## Layout
+
+| Path | Content |
+|------|---------|
+| `src/ruledriven_sokoban/puzzle.py` | Fixed puzzle and ASCII map parser |
+| `src/ruledriven_sokoban/ruleset.py` | Rule model, validation, starter rules |
+| `src/ruledriven_sokoban/engine.py` | Deterministic engine |
+| `src/ruledriven_sokoban/api/` | FastAPI app and built UI serving |
+| `frontend/` | React + Vite + TypeScript |
+| `tests/` | Pytest tests |
+
+## Next steps
+
+1. Procedural generator and solver (VS).
+2. Three calibrated difficulties (MVP).
+3. Daily puzzle, API and PostgreSQL (MVP).
