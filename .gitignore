@@ -1,6 +1,9 @@
 # Software design document (local only, not shared)
 docs/software-dev-document.md
 
+# Local review feedback (not shared)
+docs/feedback-*.md
+
 # Freebuff Desktop workspace data
 .freebuff/
 
