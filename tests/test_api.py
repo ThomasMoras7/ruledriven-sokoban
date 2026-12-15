@@ -1,8 +1,11 @@
 from fastapi.testclient import TestClient
 
-from ruledriven_sokoban.api.main import app
+from ruledriven_sokoban.api.main import app, get_store
+from ruledriven_sokoban.daily import MemoryDailyStore
 
 client = TestClient(app)
+store = MemoryDailyStore()
+app.dependency_overrides[get_store] = lambda: store
 
 
 def test_health() -> None:
@@ -62,3 +65,53 @@ def test_invalid_rule_is_rejected() -> None:
 
     assert response.status_code == 422
     assert "Unknown action" in response.json()["detail"]
+
+
+def test_daily_endpoint_is_deterministic() -> None:
+    first = client.get("/api/daily/easy", params={"day": "2026-12-15"})
+    second = client.get("/api/daily/easy", params={"day": "2026-12-15"})
+
+    assert first.status_code == 200
+    assert first.json() == second.json()
+    body = first.json()
+    assert body["day"] == "2026-12-15"
+    assert body["difficulty"] == "easy"
+    assert len(body["boxes"]) == 1
+
+
+def test_daily_endpoint_rejects_an_unknown_difficulty() -> None:
+    response = client.get("/api/daily/nightmare")
+
+    assert response.status_code == 422
+
+
+def test_run_uses_the_daily_puzzle() -> None:
+    daily = client.get("/api/daily/easy", params={"day": "2026-12-15"}).json()
+    ruleset = client.get("/api/ruleset/default").json()
+
+    response = client.post(
+        "/api/run",
+        json={"ruleset": ruleset, "day": daily["day"], "difficulty": daily["difficulty"]},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["frames"][0]["robot"] == daily["robot"]
+    assert body["frames"][0]["boxes"] == daily["boxes"]
+    assert len(body["frames"]) == body["ticks"] + 1
+
+
+def test_run_rejects_a_day_without_a_difficulty() -> None:
+    ruleset = client.get("/api/ruleset/default").json()
+
+    response = client.post("/api/run", json={"ruleset": ruleset, "day": "2026-12-15"})
+
+    assert response.status_code == 422
+
+
+def test_run_rejects_an_unknown_difficulty() -> None:
+    ruleset = client.get("/api/ruleset/default").json()
+
+    response = client.post("/api/run", json={"ruleset": ruleset, "difficulty": "nightmare"})
+
+    assert response.status_code == 422
