@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
 import "./App.css";
-import { fetchCatalog, fetchPuzzle, fetchStarterRuleset, runRuleset } from "./api";
+import { fetchCatalog, fetchDailyPuzzle, fetchStarterRuleset, runRuleset } from "./api";
 import { Board } from "./components/Board";
 import { RulesEditor } from "./components/RulesEditor";
-import type { Catalog, Puzzle, Rule, Ruleset, RunResult } from "./types";
+import type { Catalog, DailyPuzzle, Difficulty, Rule, Ruleset, RunResult } from "./types";
 
 const TICK_DELAY_MS = 320;
 
@@ -13,18 +13,20 @@ function messageOf(caught: unknown): string {
 }
 
 export default function App() {
-  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [puzzle, setPuzzle] = useState<DailyPuzzle | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [starterRules, setStarterRules] = useState<Rule[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [result, setResult] = useState<RunResult | null>(null);
   const [frameIndex, setFrameIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetchPuzzle(), fetchStarterRuleset(), fetchCatalog()])
+    Promise.all([fetchDailyPuzzle("easy"), fetchStarterRuleset(), fetchCatalog()])
       .then(([nextPuzzle, ruleset, nextCatalog]) => {
         if (cancelled) {
           return;
@@ -37,6 +39,11 @@ export default function App() {
       .catch((caught: unknown) => {
         if (!cancelled) {
           setError(messageOf(caught));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
         }
       });
     return () => {
@@ -71,10 +78,33 @@ export default function App() {
     setError(null);
   }
 
+  async function changeDifficulty(next: Difficulty) {
+    if (next === difficulty) {
+      return;
+    }
+    setDifficulty(next);
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setFrameIndex(0);
+    setPlaying(false);
+    try {
+      setPuzzle(await fetchDailyPuzzle(next));
+    } catch (caught) {
+      setPuzzle(null);
+      setError(messageOf(caught));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function playFromStart() {
+    if (!puzzle) {
+      return;
+    }
     setError(null);
     try {
-      const run = await runRuleset(currentRuleset());
+      const run = await runRuleset(currentRuleset(), puzzle);
       setResult(run);
       setFrameIndex(0);
       setPlaying(true);
@@ -96,13 +126,13 @@ export default function App() {
   }
 
   async function step() {
-    if (playing) {
+    if (playing || !puzzle) {
       return;
     }
     setError(null);
     try {
       if (!result) {
-        const run = await runRuleset(currentRuleset());
+        const run = await runRuleset(currentRuleset(), puzzle);
         setResult(run);
         setFrameIndex(Math.min(1, run.frames.length - 1));
         return;
@@ -130,9 +160,21 @@ export default function App() {
     <div className="app">
       <header className="header">
         <h1>Ruledriven Sokoban</h1>
+        <label className="difficulty">
+          Difficulty
+          <select
+            value={difficulty}
+            onChange={(event) => void changeDifficulty(event.target.value as Difficulty)}
+            disabled={loading}
+          >
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
       </header>
 
-      {puzzle && catalog ? (
+      {puzzle && catalog && !loading ? (
         <main className="layout">
           <section className="panel">
             <div className="board-wrap">
@@ -182,7 +224,6 @@ export default function App() {
                 Defaults
               </button>
             </div>
-            <p className="muted">The first matching rule wins at each tick.</p>
             <RulesEditor
               rules={rules}
               catalog={catalog}

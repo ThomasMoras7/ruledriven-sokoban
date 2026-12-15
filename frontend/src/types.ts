@@ -1,5 +1,6 @@
 export type Cell = [number, number];
 export type Facing = "N" | "E" | "S" | "W";
+export type Difficulty = "easy" | "medium" | "hard";
 
 export interface Puzzle {
   id: string;
@@ -12,6 +13,11 @@ export interface Puzzle {
   robot: Cell;
   facing: Facing;
   max_ticks: number;
+}
+
+export interface DailyPuzzle extends Puzzle {
+  day: string;
+  difficulty: Difficulty;
 }
 
 export interface Rule {
