@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Protocol
 
-from ruledriven_sokoban.generator import DIFFICULTIES, generate
+from ruledriven_sokoban.generator import DIFFICULTIES, generate, puzzle_id
 from ruledriven_sokoban.puzzle import Puzzle
 
 
@@ -33,7 +33,11 @@ def get_or_create(day: date, difficulty: str, store: DailyStore) -> Puzzle:
     if difficulty not in DIFFICULTIES:
         raise ValueError(f"Unknown difficulty: {difficulty}.")
     puzzle = store.get(day, difficulty)
-    if puzzle is None or puzzle.solution_ruleset is None:
+    if (
+        puzzle is None
+        or puzzle.solution_ruleset is None
+        or puzzle.id != puzzle_id(day, difficulty)
+    ):
         puzzle = generate(day, difficulty)
         store.save(day, difficulty, puzzle)
     return puzzle

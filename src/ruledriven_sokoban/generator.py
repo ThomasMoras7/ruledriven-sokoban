@@ -1,4 +1,4 @@
-"""Seeded generator: wall-guided corridors with a verified solution ruleset."""
+"""Seeded generator: wall-guided corridors and dead ends with a verified solution ruleset."""
 
 from __future__ import annotations
 
@@ -27,6 +27,11 @@ DIFFICULTIES: dict[str, Difficulty] = {
     "hard": Difficulty("hard", 9, 9, 3, 3),
 }
 MAX_ATTEMPTS = 20
+GENERATOR_VERSION = 2
+
+
+def puzzle_id(day: date, difficulty: str) -> str:
+    return f"daily-v{GENERATOR_VERSION}-{day.isoformat()}-{difficulty}"
 
 
 def generate(day: date, difficulty: str) -> Puzzle:
@@ -34,7 +39,7 @@ def generate(day: date, difficulty: str) -> Puzzle:
     spec = DIFFICULTIES.get(difficulty)
     if spec is None:
         raise ValueError(f"Unknown difficulty: {difficulty}.")
-    seed = f"{day.isoformat()}:{difficulty}"
+    seed = f"v{GENERATOR_VERSION}:{day.isoformat()}:{difficulty}"
     for attempt in range(MAX_ATTEMPTS):
         rng = random.Random(f"{seed}:{attempt}")
         puzzle = _attempt(day, spec, rng)
@@ -48,7 +53,7 @@ def _attempt(day: date, spec: Difficulty, rng: random.Random) -> Puzzle | None:
     n_x, n_y = width - 2, height - 2
     interior = {(x, y) for x in range(1, width - 1) for y in range(1, height - 1)}
 
-    if rng.choice(("left_corridor", "u_turn")) == "left_corridor":
+    if rng.choice(("left_corridor", "dead_end")) == "left_corridor":
         x_turn = rng.randint(1, n_x - 2 * boxes)
         y_turn = rng.randint(2, n_y)
         path = {(x, 1) for x in range(x_turn, n_x + 1)}
@@ -66,8 +71,9 @@ def _attempt(day: date, spec: Difficulty, rng: random.Random) -> Puzzle | None:
             ),
         )
     else:
-        x = rng.randint(1, n_x)
+        x = rng.randint(1, n_x - 1)
         path = {(x, y) for y in range(1, 2 * boxes + 2)}
+        path.add((x + 1, 1))
         boxes_cells = {(x, y) for y in range(2, boxes + 2)}
         target_cells = {(x, y) for y in range(boxes + 2, 2 * boxes + 2)}
         robot = (x, 1)
@@ -75,13 +81,10 @@ def _attempt(day: date, spec: Difficulty, rng: random.Random) -> Puzzle | None:
         solution = Ruleset(
             name="Solution",
             rules=(
-                Rule(when="wall_ahead", then="turn_around"),
+                Rule(when="box_behind", then="turn_around"),
                 Rule(when="always", then="move"),
             ),
         )
-
-    if not path <= interior:
-        return None
 
     walls = frozenset(
         (x, y)
@@ -90,7 +93,7 @@ def _attempt(day: date, spec: Difficulty, rng: random.Random) -> Puzzle | None:
         if x in (0, width - 1) or y in (0, height - 1) or (x, y) not in path
     )
     puzzle = Puzzle(
-        id=f"daily-{day.isoformat()}-{spec.name}",
+        id=puzzle_id(day, spec.name),
         name=f"Daily {spec.name}",
         width=width,
         height=height,

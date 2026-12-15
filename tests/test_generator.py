@@ -5,6 +5,7 @@ import pytest
 from ruledriven_sokoban.engine import run
 from ruledriven_sokoban.generator import DIFFICULTIES, generate
 from ruledriven_sokoban.puzzle import Puzzle
+from ruledriven_sokoban.ruleset import DEFAULT_RULESET
 from ruledriven_sokoban.solver import solve
 
 DAY = date(2026, 12, 15)
@@ -39,6 +40,7 @@ def test_a_week_of_puzzles_is_solvable() -> None:
 
             assert solution is not None
             assert run(puzzle, solution).status == "won"
+            assert run(puzzle, DEFAULT_RULESET).status != "won"
             turns.add(solution.rules[0].then)
             moves = solve(puzzle)
             assert moves is not None
