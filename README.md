@@ -10,7 +10,7 @@ The rules are data, not code. A ruleset always gives the same run.
 ## What the MVP does
 
 - A daily puzzle for `easy`, `medium` and `hard`, deterministic from the UTC date and the difficulty.
-- A seeded generator. It builds a wall-guided corridor with a turn or a U-turn, then a chain of boxes and targets. Every puzzle comes with a solution ruleset.
+- A seeded generator. It builds a wall-guided corridor with turns or a dead-end branch, then a chain of boxes and targets. Every puzzle comes with a solution ruleset.
 - A breadth-first solver. It checks every generated puzzle and returns a shortest solution; it pushes chains like the engine.
 - Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9.
 - A solution ruleset for every daily puzzle. The API returns it, and the UI **Solution** button loads it.
@@ -30,8 +30,10 @@ This "wall follower" ruleset walks the room clockwise and pushes the box onto
 the target in 10 ticks on the fixed POC puzzle. A move into a box pushes it, and
 also pushes a chain of boxes when the cell after the last box is free. If that
 cell is blocked, nothing moves. Change the order or remove a rule to see the
-robot fail. For a daily puzzle, click **Solution** to load its ruleset: one rule
-turns at the wall (`turn_left` or `turn_around`), the other moves forward.
+robot fail. The starter ruleset fails on every generated daily puzzle. For a
+daily puzzle, click **Solution** to load its ruleset: one rule turns at the wall
+(`turn_left`) or turns around when the box is behind (`turn_around`), the other
+moves forward.
 
 Not in the MVP: accounts, leaderboard, metrics, CI/CD, deployment.
 
