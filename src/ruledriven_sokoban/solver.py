@@ -47,14 +47,19 @@ def solve(puzzle: Puzzle, *, max_states: int = MAX_STATES) -> list[str] | None:
             if not puzzle.walkable(ahead):
                 continue
             if ahead in boxes:
-                beyond = (ahead[0] + dx, ahead[1] + dy)
-                if not puzzle.walkable(beyond) or beyond in boxes:
+                chain: list[Cell] = []
+                cell = ahead
+                while cell in boxes:
+                    chain.append(cell)
+                    cell = (cell[0] + dx, cell[1] + dy)
+                if not puzzle.walkable(cell):
                     continue
                 next_boxes = set(boxes)
-                next_boxes.remove(ahead)
-                next_boxes.add(beyond)
+                next_boxes.difference_update(chain)
+                shifted = [(box[0] + dx, box[1] + dy) for box in chain]
+                next_boxes.update(shifted)
                 frozen = frozenset(next_boxes)
-                if _deadlocked(puzzle, beyond, frozen):
+                if any(_deadlocked(puzzle, box, frozen) for box in shifted):
                     continue
                 next_state: State = (ahead, frozen)
             else:
