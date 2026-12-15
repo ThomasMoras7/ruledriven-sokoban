@@ -1,3 +1,4 @@
+from ruledriven_sokoban.engine import push_chain
 from ruledriven_sokoban.puzzle import POC_PUZZLE, Puzzle, parse_layout
 from ruledriven_sokoban.solver import MOVES, solve
 
@@ -10,14 +11,9 @@ def _apply(puzzle: Puzzle, moves: list[str]) -> frozenset[tuple[int, int]]:
         ahead = (robot[0] + dx, robot[1] + dy)
         assert puzzle.walkable(ahead)
         if ahead in boxes:
-            chain = []
-            cell = ahead
-            while cell in boxes:
-                chain.append(cell)
-                cell = (cell[0] + dx, cell[1] + dy)
-            assert puzzle.walkable(cell)
-            boxes.difference_update(chain)
-            boxes.update((box[0] + dx, box[1] + dy) for box in chain)
+            moved = push_chain(puzzle, boxes, ahead, (dx, dy))
+            assert moved is not None
+            boxes = moved
         robot = ahead
     return frozenset(boxes)
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import deque
 
+from ruledriven_sokoban.engine import push_chain
 from ruledriven_sokoban.puzzle import Cell, Puzzle
 
 MOVES: dict[str, Cell] = {"N": (0, -1), "E": (1, 0), "S": (0, 1), "W": (-1, 0)}
@@ -47,19 +48,11 @@ def solve(puzzle: Puzzle, *, max_states: int = MAX_STATES) -> list[str] | None:
             if not puzzle.walkable(ahead):
                 continue
             if ahead in boxes:
-                chain: list[Cell] = []
-                cell = ahead
-                while cell in boxes:
-                    chain.append(cell)
-                    cell = (cell[0] + dx, cell[1] + dy)
-                if not puzzle.walkable(cell):
+                moved = push_chain(puzzle, boxes, ahead, (dx, dy))
+                if moved is None:
                     continue
-                next_boxes = set(boxes)
-                next_boxes.difference_update(chain)
-                shifted = [(box[0] + dx, box[1] + dy) for box in chain]
-                next_boxes.update(shifted)
-                frozen = frozenset(next_boxes)
-                if any(_deadlocked(puzzle, box, frozen) for box in shifted):
+                frozen = frozenset(moved)
+                if any(_deadlocked(puzzle, box, frozen) for box in frozen):
                     continue
                 next_state: State = (ahead, frozen)
             else:

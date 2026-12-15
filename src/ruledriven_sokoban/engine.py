@@ -193,22 +193,35 @@ def _apply(
 
     ahead = _ahead(robot, facing)
     if ahead in boxes:
-        dx, dy = DELTAS[facing]
-        chain: list[Cell] = []
-        cell = ahead
-        while cell in boxes:
-            chain.append(cell)
-            cell = (cell[0] + dx, cell[1] + dy)
-        if not puzzle.walkable(cell):
+        moved = push_chain(puzzle, boxes, ahead, DELTAS[facing])
+        if moved is None:
             return robot, facing, boxes
-        moved = set(boxes)
-        moved.difference_update(chain)
-        moved.update((box[0] + dx, box[1] + dy) for box in chain)
         return ahead, facing, moved
 
     if puzzle.walkable(ahead):
         return ahead, facing, boxes
     return robot, facing, boxes
+
+
+def push_chain(
+    puzzle: Puzzle,
+    boxes: set[Cell] | frozenset[Cell],
+    ahead: Cell,
+    delta: Cell,
+) -> set[Cell] | None:
+    """Push the contiguous chain starting at ahead. Return None when blocked."""
+    dx, dy = delta
+    chain: list[Cell] = []
+    cell = ahead
+    while cell in boxes:
+        chain.append(cell)
+        cell = (cell[0] + dx, cell[1] + dy)
+    if not puzzle.walkable(cell):
+        return None
+    moved = set(boxes)
+    moved.difference_update(chain)
+    moved.update((box[0] + dx, box[1] + dy) for box in chain)
+    return moved
 
 
 def _ahead(robot: Cell, facing: str) -> Cell:
