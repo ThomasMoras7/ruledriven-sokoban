@@ -1,6 +1,10 @@
 import pytest
 
-from ruledriven_sokoban.puzzle import POC_PUZZLE, parse_layout
+from ruledriven_sokoban.puzzle import POC_PUZZLE, Puzzle, parse_layout
+
+
+def test_poc_puzzle_round_trips_through_dict() -> None:
+    assert Puzzle.from_dict(POC_PUZZLE.to_dict()) == POC_PUZZLE
 
 
 def test_poc_puzzle_contents() -> None:

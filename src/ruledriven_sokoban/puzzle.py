@@ -1,4 +1,4 @@
-"""Fixed puzzle for the POC. A later version replaces it with a seeded generator."""
+"""Puzzle data, the ASCII map parser, and the fixed POC puzzle."""
 
 from __future__ import annotations
 
@@ -43,6 +43,41 @@ class Puzzle:
     def is_won(self, boxes: Iterable[Cell]) -> bool:
         placed = set(boxes)
         return all(target in placed for target in self.targets)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Puzzle":
+        """Rebuild a puzzle from the JSON shape used by the API and the store."""
+        try:
+            walls = frozenset((int(cell[0]), int(cell[1])) for cell in data["walls"])
+            boxes = frozenset((int(cell[0]), int(cell[1])) for cell in data["boxes"])
+            targets = frozenset((int(cell[0]), int(cell[1])) for cell in data["targets"])
+            robot = (int(data["robot"][0]), int(data["robot"][1]))
+            facing = str(data["facing"])
+            width = int(data["width"])
+            height = int(data["height"])
+            max_ticks = int(data.get("max_ticks", 200))
+            puzzle_id = str(data["id"])
+            name = str(data["name"])
+        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            raise ValueError("Invalid puzzle data.") from exc
+        if facing not in FACINGS:
+            raise ValueError(f"Facing must be one of: {', '.join(FACINGS)}.")
+        if width <= 0 or height <= 0:
+            raise ValueError("The puzzle size must be positive.")
+        if not boxes or len(boxes) != len(targets):
+            raise ValueError("The puzzle needs as many boxes as targets.")
+        return cls(
+            id=puzzle_id,
+            name=name,
+            width=width,
+            height=height,
+            walls=walls,
+            boxes=boxes,
+            targets=targets,
+            robot=robot,
+            facing=facing,
+            max_ticks=max_ticks,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
