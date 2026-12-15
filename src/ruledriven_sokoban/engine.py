@@ -155,21 +155,17 @@ def _apply(
     facing: str,
     boxes: set[Cell],
 ) -> tuple[Cell, str, set[Cell]]:
-    """Run one action. A blocked move or push does nothing, but still uses a tick."""
+    """Run one action. Move pushes a box ahead; a blocked move does nothing."""
     if action == "turn_left":
         return robot, TURN_LEFT[facing], boxes
     if action == "turn_right":
         return robot, TURN_RIGHT[facing], boxes
     if action == "wait":
         return robot, facing, boxes
-
-    ahead = _ahead(robot, facing)
-    if action == "move":
-        if puzzle.walkable(ahead) and ahead not in boxes:
-            return ahead, facing, boxes
+    if action != "move":
         return robot, facing, boxes
 
-    # push
+    ahead = _ahead(robot, facing)
     if ahead in boxes:
         dx, dy = DELTAS[facing]
         beyond = (ahead[0] + dx, ahead[1] + dy)
@@ -178,6 +174,10 @@ def _apply(
             moved.remove(ahead)
             moved.add(beyond)
             return ahead, facing, moved
+        return robot, facing, boxes
+
+    if puzzle.walkable(ahead):
+        return ahead, facing, boxes
     return robot, facing, boxes
 
 

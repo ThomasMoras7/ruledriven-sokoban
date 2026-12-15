@@ -12,8 +12,7 @@ CONDITION_LABELS = {
     "always": "always",
 }
 ACTION_LABELS = {
-    "push": "push the box",
-    "move": "move forward",
+    "move": "move forward (pushes a box)",
     "turn_right": "turn right",
     "turn_left": "turn left",
     "wait": "wait",
@@ -104,7 +103,6 @@ class Ruleset:
 DEFAULT_RULESET = Ruleset(
     name="Wall follower",
     rules=(
-        Rule(when="box_ahead", then="push"),
         Rule(when="wall_ahead", then="turn_right"),
         Rule(when="always", then="move"),
     ),

@@ -7,7 +7,7 @@ def test_ruleset_round_trip() -> None:
     data = {
         "name": "default",
         "version": 1,
-        "rules": [{"when": "box_ahead", "then": "push"}],
+        "rules": [{"when": "box_ahead", "then": "turn_right"}],
     }
 
     assert Ruleset.from_dict(data).to_dict() == data
@@ -36,5 +36,4 @@ def test_rule_limit_is_enforced() -> None:
 def test_starter_ruleset_has_priority_order() -> None:
     conditions = [rule.when for rule in DEFAULT_RULESET.rules]
 
-    assert conditions[0] == "box_ahead"
-    assert conditions[-1] == "always"
+    assert conditions == ["wall_ahead", "always"]

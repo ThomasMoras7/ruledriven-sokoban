@@ -33,7 +33,7 @@ def test_rule_order_changes_the_result() -> None:
     moving_first = Ruleset(
         rules=(
             Rule(when="always", then="move"),
-            Rule(when="box_ahead", then="push"),
+            Rule(when="wall_ahead", then="turn_right"),
         )
     )
 
@@ -85,10 +85,28 @@ def test_target_ahead_condition() -> None:
     assert result.frames[1].facing == "N"
 
 
-def test_blocked_push_leaves_the_box_in_place() -> None:
+def test_move_pushes_a_box_ahead() -> None:
+    puzzle = parse_layout(("######", "#Rb T#", "######"), id="push", name="Push")
+
+    result = run(puzzle, Ruleset(rules=(Rule(when="always", then="move"),)), max_ticks=1)
+
+    assert result.frames[1].robot == (2, 1)
+    assert result.frames[1].boxes == ((3, 1),)
+
+
+def test_move_does_not_push_a_chain_of_boxes() -> None:
+    puzzle = parse_layout(("#######", "#RbbTT#", "#######"), id="chain", name="Chain")
+
+    result = run(puzzle, Ruleset(rules=(Rule(when="always", then="move"),)), max_ticks=1)
+
+    assert result.frames[1].robot == (1, 1)
+    assert result.frames[1].boxes == ((2, 1), (3, 1))
+
+
+def test_blocked_move_does_not_push_the_box() -> None:
     puzzle = parse_layout(("#####", "#Rb##", "#T  #", "#####"), id="blocked", name="Blocked")
 
-    result = run(puzzle, Ruleset(rules=(Rule(when="always", then="push"),)), max_ticks=1)
+    result = run(puzzle, Ruleset(rules=(Rule(when="always", then="move"),)), max_ticks=1)
 
     assert result.frames[1].robot == (1, 1)
     assert result.frames[1].boxes == ((2, 1),)

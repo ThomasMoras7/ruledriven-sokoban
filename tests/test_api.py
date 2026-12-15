@@ -29,7 +29,12 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "target_ahead",
         "always",
     }
-    assert "push" in {option["value"] for option in body["actions"]}
+    assert {option["value"] for option in body["actions"]} == {
+        "move",
+        "turn_right",
+        "turn_left",
+        "wait",
+    }
     assert body["max_rules"] == 20
 
 
