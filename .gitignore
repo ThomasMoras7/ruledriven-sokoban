@@ -1,8 +1,13 @@
-# Software design document (local only, not shared)
+# Local design notes (not shared)
 docs/software-dev-document.md
+docs/DECISIONS.md
+docs/LEARNINGS.md
 
 # Local review feedback (not shared)
 docs/feedback*.md
+
+# Local review captures (not shared)
+docs/validation-*.png
 
 # Freebuff Desktop workspace data
 .freebuff/
