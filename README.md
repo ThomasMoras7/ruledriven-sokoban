@@ -10,9 +10,10 @@ The rules are data, not code. A ruleset always gives the same run.
 ## What the MVP does
 
 - A daily puzzle for `easy`, `medium` and `hard`, deterministic from the UTC date and the difficulty.
-- A seeded generator. It starts from a solved board and reverses legal moves, so every puzzle has a solution by construction.
-- A breadth-first solver. It checks every generated puzzle and returns a shortest solution.
-- Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9; minimum solutions of 3, 6 and 9 moves.
+- A seeded generator. It builds a wall-guided corridor with a turn or a U-turn, then a chain of boxes and targets. Every puzzle comes with a solution ruleset.
+- A breadth-first solver. It checks every generated puzzle and returns a shortest solution; it pushes chains like the engine.
+- Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9.
+- A solution ruleset for every daily puzzle. The API returns it, and the UI **Solution** button loads it.
 - PostgreSQL stores each daily puzzle once. Without `DATABASE_URL`, the API keeps puzzles in memory for development.
 - An ordered ruleset: the robot applies the first matching rule on every tick.
 - A deterministic engine. The same ruleset always gives the same run.
@@ -29,7 +30,8 @@ This "wall follower" ruleset walks the room clockwise and pushes the box onto
 the target in 10 ticks on the fixed POC puzzle. A move into a box pushes it, and
 also pushes a chain of boxes when the cell after the last box is free. If that
 cell is blocked, nothing moves. Change the order or remove a rule to see the
-robot fail. The daily puzzles need their own rules.
+robot fail. For a daily puzzle, click **Solution** to load its ruleset: one rule
+turns at the wall (`turn_left` or `turn_around`), the other moves forward.
 
 Not in the MVP: accounts, leaderboard, metrics, CI/CD, deployment.
 
@@ -86,15 +88,16 @@ Open <http://127.0.0.1:5173>. Vite proxies `/api` to the backend.
 cd frontend && npm run build
 ```
 
-The suite generates and solves a week of puzzles for all three difficulties. It
-uses the in-memory store; the Docker stack covers PostgreSQL.
+The suite generates a week of puzzles for all three difficulties, checks a
+classic solution, and runs each solution ruleset. It uses the in-memory store;
+the Docker stack covers PostgreSQL.
 
 ## API
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/health` | Service status |
-| GET | `/api/daily/{difficulty}` | Daily puzzle; optional `day=YYYY-MM-DD` |
+| GET | `/api/daily/{difficulty}` | Daily puzzle and its solution; optional `day=YYYY-MM-DD` |
 | GET | `/api/puzzle` | The fixed POC puzzle (legacy) |
 | GET | `/api/ruleset/default` | The starter ruleset |
 | GET | `/api/catalog` | Conditions and actions the UI can offer |
@@ -119,10 +122,12 @@ uses the in-memory store; the Docker stack covers PostgreSQL.
 
 `day` and `difficulty` are optional. Without them, the run uses the fixed POC
 puzzle. With `difficulty`, the API loads or generates that daily puzzle; `day`
-defaults to today in UTC.
+defaults to today in UTC. The daily response includes `solution_ruleset`.
 
-Conditions: `box_ahead`, `wall_ahead`, `target_ahead`, `always`.
-Actions: `move`, `turn_right`, `turn_left`, `wait`.
+Conditions: `box_ahead`, `target_ahead`, `wall_ahead`, `box_left`,
+`target_left`, `wall_left`, `box_right`, `target_right`, `wall_right`,
+`box_behind`, `target_behind`, `box_on_target`, `box_ahead_on_target`, `always`.
+Actions: `move`, `turn_right`, `turn_left`, `turn_around`, `wait`.
 
 `move` pushes a box or a chain of boxes ahead when the cell after the last box is free.
 
@@ -133,7 +138,7 @@ A run ends with `won`, `stuck` (no rule matches) or `limit` (tick budget).
 | Path | Content |
 |------|---------|
 | `src/ruledriven_sokoban/puzzle.py` | Puzzle data, ASCII map parser, fixed POC puzzle |
-| `src/ruledriven_sokoban/generator.py` | Seeded generator and difficulty settings |
+| `src/ruledriven_sokoban/generator.py` | Seeded corridor generator, difficulty settings, solution rulesets |
 | `src/ruledriven_sokoban/solver.py` | Breadth-first solver |
 | `src/ruledriven_sokoban/daily.py` | Daily selection and the store contract |
 | `src/ruledriven_sokoban/store.py` | PostgreSQL store |
