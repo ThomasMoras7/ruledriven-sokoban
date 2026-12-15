@@ -155,7 +155,7 @@ def _apply(
     facing: str,
     boxes: set[Cell],
 ) -> tuple[Cell, str, set[Cell]]:
-    """Run one action. Move pushes a box ahead; a blocked move does nothing."""
+    """Run one action. Move pushes boxes ahead; a blocked move does nothing."""
     if action == "turn_left":
         return robot, TURN_LEFT[facing], boxes
     if action == "turn_right":
@@ -168,13 +168,17 @@ def _apply(
     ahead = _ahead(robot, facing)
     if ahead in boxes:
         dx, dy = DELTAS[facing]
-        beyond = (ahead[0] + dx, ahead[1] + dy)
-        if puzzle.walkable(beyond) and beyond not in boxes:
-            moved = set(boxes)
-            moved.remove(ahead)
-            moved.add(beyond)
-            return ahead, facing, moved
-        return robot, facing, boxes
+        chain: list[Cell] = []
+        cell = ahead
+        while cell in boxes:
+            chain.append(cell)
+            cell = (cell[0] + dx, cell[1] + dy)
+        if not puzzle.walkable(cell):
+            return robot, facing, boxes
+        moved = set(boxes)
+        moved.difference_update(chain)
+        moved.update((box[0] + dx, box[1] + dy) for box in chain)
+        return ahead, facing, moved
 
     if puzzle.walkable(ahead):
         return ahead, facing, boxes

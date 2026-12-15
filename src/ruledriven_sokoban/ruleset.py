@@ -12,7 +12,7 @@ CONDITION_LABELS = {
     "always": "always",
 }
 ACTION_LABELS = {
-    "move": "move forward (pushes a box)",
+    "move": "move forward (pushes boxes)",
     "turn_right": "turn right",
     "turn_left": "turn left",
     "wait": "wait",

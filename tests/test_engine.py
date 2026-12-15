@@ -94,13 +94,23 @@ def test_move_pushes_a_box_ahead() -> None:
     assert result.frames[1].boxes == ((3, 1),)
 
 
-def test_move_does_not_push_a_chain_of_boxes() -> None:
+def test_move_pushes_a_chain_of_boxes() -> None:
     puzzle = parse_layout(("#######", "#RbbTT#", "#######"), id="chain", name="Chain")
+
+    result = run(puzzle, Ruleset(rules=(Rule(when="always", then="move"),)), max_ticks=1)
+
+    assert result.frames[1].robot == (2, 1)
+    assert result.frames[1].boxes == ((3, 1), (4, 1))
+
+
+def test_blocked_chain_does_not_move() -> None:
+    puzzle = parse_layout(("######", "#Rbb##", "#TT  #", "######"), id="blocked-chain", name="Blocked chain")
 
     result = run(puzzle, Ruleset(rules=(Rule(when="always", then="move"),)), max_ticks=1)
 
     assert result.frames[1].robot == (1, 1)
     assert result.frames[1].boxes == ((2, 1), (3, 1))
+    assert result.status == "limit"
 
 
 def test_blocked_move_does_not_push_the_box() -> None:
