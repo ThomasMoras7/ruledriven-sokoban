@@ -12,7 +12,7 @@ Start here. This file is the entry point and the redirect guide.
 | `docs/feedback*.md` | Local review feedback |
 | `README.md` | Setup, API and test commands |
 
-The files in `docs/` are local only and stay out of git: the SDD, `DECISIONS.md`, `LEARNINGS.md` and feedback files. Do not ignore the `docs/` folder itself.
+The SDD, `DECISIONS.md`, `LEARNINGS.md`, feedback files and review captures are local only and stay out of git. Do not ignore the `docs/` folder itself.
 
 ## Workflow
 
