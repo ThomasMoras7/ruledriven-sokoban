@@ -34,6 +34,10 @@ docker compose up --build
 ```
 
 Open <http://127.0.0.1:8000>. The Dockerfile builds the UI, then serves it from the API.
+Set `APP_PORT` to use another host port: `APP_PORT=8080 docker compose up --build`.
+
+The image pins its base images by digest, installs the locked `requirements.lock`,
+runs as the non-root user `app`, and declares a healthcheck on `/health`.
 
 ## Run in development
 
@@ -103,10 +107,11 @@ A run ends with `won`, `stuck` (no rule matches) or `limit` (tick budget).
 | `src/ruledriven_sokoban/engine.py` | Deterministic engine |
 | `src/ruledriven_sokoban/api/` | FastAPI app and built UI serving |
 | `frontend/` | React + Vite + TypeScript |
+| `requirements.lock` | Locked runtime dependencies for the image |
 | `tests/` | Pytest tests |
 
 ## Next steps
 
 1. Procedural generator and solver (VS).
-2. Three calibrated difficulties (MVP).
-3. Daily puzzle, API and PostgreSQL (MVP).
+2. Three calibrated difficulties and PostgreSQL (MVP).
+3. Daily puzzle, CI/CD and deployment (V1).
