@@ -30,12 +30,23 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "box_ahead",
         "wall_ahead",
         "target_ahead",
+        "box_left",
+        "target_left",
+        "wall_left",
+        "box_right",
+        "target_right",
+        "wall_right",
+        "box_behind",
+        "target_behind",
+        "box_on_target",
+        "box_ahead_on_target",
         "always",
     }
     assert {option["value"] for option in body["actions"]} == {
         "move",
         "turn_right",
         "turn_left",
+        "turn_around",
         "wait",
     }
     assert body["max_rules"] == 20
@@ -77,6 +88,7 @@ def test_daily_endpoint_is_deterministic() -> None:
     assert body["day"] == "2026-12-15"
     assert body["difficulty"] == "easy"
     assert len(body["boxes"]) == 1
+    assert body["solution_ruleset"]["rules"]
 
 
 def test_daily_endpoint_rejects_an_unknown_difficulty() -> None:
@@ -99,6 +111,22 @@ def test_run_uses_the_daily_puzzle() -> None:
     assert body["frames"][0]["robot"] == daily["robot"]
     assert body["frames"][0]["boxes"] == daily["boxes"]
     assert len(body["frames"]) == body["ticks"] + 1
+
+
+def test_daily_solution_ruleset_wins() -> None:
+    daily = client.get("/api/daily/medium", params={"day": "2026-12-16"}).json()
+
+    response = client.post(
+        "/api/run",
+        json={
+            "ruleset": daily["solution_ruleset"],
+            "day": daily["day"],
+            "difficulty": daily["difficulty"],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "won"
 
 
 def test_run_rejects_a_day_without_a_difficulty() -> None:

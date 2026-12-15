@@ -53,6 +53,6 @@ class PostgresDailyStore:
         with self._connect() as connection:
             connection.execute(
                 "INSERT INTO daily_puzzles (day, difficulty, puzzle) VALUES (%s, %s, %s) "
-                "ON CONFLICT (day, difficulty) DO NOTHING",
+                "ON CONFLICT (day, difficulty) DO UPDATE SET puzzle = EXCLUDED.puzzle",
                 (day, difficulty, Jsonb(puzzle.to_dict())),
             )

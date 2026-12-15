@@ -1,6 +1,7 @@
 from datetime import date
 
 from ruledriven_sokoban.daily import MemoryDailyStore, get_or_create
+from ruledriven_sokoban.puzzle import POC_PUZZLE
 
 DAY = date(2026, 12, 15)
 
@@ -12,6 +13,16 @@ def test_memory_store_returns_the_same_puzzle() -> None:
     second = get_or_create(DAY, "easy", store)
 
     assert first is second
+
+
+def test_stale_puzzle_without_solution_is_replaced() -> None:
+    store = MemoryDailyStore()
+    store.save(DAY, "easy", POC_PUZZLE)
+
+    puzzle = get_or_create(DAY, "easy", store)
+
+    assert puzzle != POC_PUZZLE
+    assert puzzle.solution_ruleset is not None
 
 
 def test_daily_puzzles_differ_by_day_and_difficulty() -> None:

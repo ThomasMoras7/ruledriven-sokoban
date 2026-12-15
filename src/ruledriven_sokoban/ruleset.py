@@ -7,14 +7,25 @@ from typing import Any
 
 CONDITION_LABELS = {
     "box_ahead": "a box is ahead",
-    "wall_ahead": "a wall is ahead",
     "target_ahead": "a target is ahead",
+    "wall_ahead": "a wall is ahead",
+    "box_left": "a box is on the left",
+    "target_left": "a target is on the left",
+    "wall_left": "a wall is on the left",
+    "box_right": "a box is on the right",
+    "target_right": "a target is on the right",
+    "wall_right": "a wall is on the right",
+    "box_behind": "a box is behind",
+    "target_behind": "a target is behind",
+    "box_on_target": "a box is on a target",
+    "box_ahead_on_target": "a box ahead is on a target",
     "always": "always",
 }
 ACTION_LABELS = {
     "move": "move forward (pushes boxes)",
     "turn_right": "turn right",
     "turn_left": "turn left",
+    "turn_around": "turn around",
     "wait": "wait",
 }
 CONDITIONS = tuple(CONDITION_LABELS)

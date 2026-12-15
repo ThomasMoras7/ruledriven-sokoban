@@ -33,6 +33,12 @@ def test_rule_limit_is_enforced() -> None:
         Ruleset(rules=tuple(Rule(when="always", then="move") for _ in range(21)))
 
 
+def test_new_rule_options_are_accepted() -> None:
+    rule = Rule(when="box_on_target", then="turn_around")
+
+    assert rule.to_dict() == {"when": "box_on_target", "then": "turn_around"}
+
+
 def test_starter_ruleset_has_priority_order() -> None:
     conditions = [rule.when for rule in DEFAULT_RULESET.rules]
 

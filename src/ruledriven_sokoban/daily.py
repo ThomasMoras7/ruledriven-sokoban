@@ -33,7 +33,7 @@ def get_or_create(day: date, difficulty: str, store: DailyStore) -> Puzzle:
     if difficulty not in DIFFICULTIES:
         raise ValueError(f"Unknown difficulty: {difficulty}.")
     puzzle = store.get(day, difficulty)
-    if puzzle is None:
+    if puzzle is None or puzzle.solution_ruleset is None:
         puzzle = generate(day, difficulty)
         store.save(day, difficulty, puzzle)
     return puzzle

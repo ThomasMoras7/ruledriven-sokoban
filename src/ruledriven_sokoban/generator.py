@@ -1,4 +1,4 @@
-"""Seeded daily puzzle generator. It builds a solvable state by reversing moves."""
+"""Seeded generator: wall-guided corridors with a verified solution ruleset."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ import random
 from dataclasses import dataclass
 from datetime import date
 
-from ruledriven_sokoban.puzzle import FACINGS, Cell, Puzzle
+from ruledriven_sokoban.engine import run
+from ruledriven_sokoban.puzzle import Cell, Puzzle
+from ruledriven_sokoban.ruleset import Rule, Ruleset
 from ruledriven_sokoban.solver import SolverLimit, solve
-
-DELTAS: dict[str, Cell] = {"N": (0, -1), "E": (1, 0), "S": (0, 1), "W": (-1, 0)}
 
 
 @dataclass(frozen=True)
@@ -18,20 +18,19 @@ class Difficulty:
     width: int
     height: int
     boxes: int
-    scramble: int
     min_solution: int
 
 
 DIFFICULTIES: dict[str, Difficulty] = {
-    "easy": Difficulty("easy", 7, 7, 1, 12, 3),
-    "medium": Difficulty("medium", 8, 8, 2, 24, 6),
-    "hard": Difficulty("hard", 9, 9, 3, 36, 9),
+    "easy": Difficulty("easy", 7, 7, 1, 1),
+    "medium": Difficulty("medium", 8, 8, 2, 2),
+    "hard": Difficulty("hard", 9, 9, 3, 3),
 }
-MAX_ATTEMPTS = 40
+MAX_ATTEMPTS = 20
 
 
 def generate(day: date, difficulty: str) -> Puzzle:
-    """Build a deterministic puzzle for one day and difficulty."""
+    """Build a deterministic puzzle and its solution ruleset."""
     spec = DIFFICULTIES.get(difficulty)
     if spec is None:
         raise ValueError(f"Unknown difficulty: {difficulty}.")
@@ -39,77 +38,76 @@ def generate(day: date, difficulty: str) -> Puzzle:
     for attempt in range(MAX_ATTEMPTS):
         rng = random.Random(f"{seed}:{attempt}")
         puzzle = _attempt(day, spec, rng)
-        if puzzle is None:
-            continue
-        try:
-            moves = solve(puzzle)
-        except SolverLimit:
-            continue
-        if moves is not None and len(moves) >= spec.min_solution:
+        if puzzle is not None:
             return puzzle
     raise RuntimeError(f"Could not generate a {difficulty} puzzle for {day}.")
 
 
 def _attempt(day: date, spec: Difficulty, rng: random.Random) -> Puzzle | None:
-    floor = {
-        (x, y)
-        for x in range(1, spec.width - 1)
-        for y in range(1, spec.height - 1)
-    }
-    targets = set(rng.sample(sorted(floor), spec.boxes))
-    boxes = set(targets)
-    robot = rng.choice(sorted(floor - boxes))
+    width, height, boxes = spec.width, spec.height, spec.boxes
+    n_x, n_y = width - 2, height - 2
+    interior = {(x, y) for x in range(1, width - 1) for y in range(1, height - 1)}
 
-    pulls = 0
-    for _ in range(spec.scramble):
-        options: list[tuple[str, Cell, Cell | None]] = []
-        for move, (dx, dy) in DELTAS.items():
-            dest = (robot[0] + dx, robot[1] + dy)
-            if dest in floor and dest not in boxes:
-                options.append(("move", dest, None))
-            box = (robot[0] + dx, robot[1] + dy)
-            back = (robot[0] - dx, robot[1] - dy)
-            if box in boxes and back in floor and back not in boxes:
-                options.append(("pull", back, box))
-        if not options:
-            break
-        # A pull moves the box to the robot cell. Keep boxes off targets.
-        pulls_available = [option for option in options if option[0] == "pull"]
-        safe_pulls = [option for option in pulls_available if option[1] not in targets]
-        moves_available = [option for option in options if option[0] == "move"]
-        if safe_pulls:
-            kind, dest, box = rng.choice(safe_pulls)
-        elif moves_available:
-            kind, dest, box = rng.choice(moves_available)
-        else:
-            kind, dest, box = rng.choice(pulls_available)
-        if kind == "move":
-            robot = dest
-        else:
-            assert box is not None
-            boxes.remove(box)
-            boxes.add(robot)
-            robot = dest
-            pulls += 1
+    if rng.choice(("left_corridor", "u_turn")) == "left_corridor":
+        x_turn = rng.randint(1, n_x - 2 * boxes)
+        y_turn = rng.randint(2, n_y)
+        path = {(x, 1) for x in range(x_turn, n_x + 1)}
+        path |= {(x_turn, y) for y in range(1, y_turn + 1)}
+        path |= {(x, y_turn) for x in range(x_turn, x_turn + 2 * boxes + 1)}
+        boxes_cells = {(x_turn + i, y_turn) for i in range(1, boxes + 1)}
+        target_cells = {(x_turn + i, y_turn) for i in range(boxes + 1, 2 * boxes + 1)}
+        robot = (n_x, 1)
+        facing = "W"
+        solution = Ruleset(
+            name="Solution",
+            rules=(
+                Rule(when="wall_ahead", then="turn_left"),
+                Rule(when="always", then="move"),
+            ),
+        )
+    else:
+        x = rng.randint(1, n_x)
+        path = {(x, y) for y in range(1, 2 * boxes + 2)}
+        boxes_cells = {(x, y) for y in range(2, boxes + 2)}
+        target_cells = {(x, y) for y in range(boxes + 2, 2 * boxes + 2)}
+        robot = (x, 1)
+        facing = "N"
+        solution = Ruleset(
+            name="Solution",
+            rules=(
+                Rule(when="wall_ahead", then="turn_around"),
+                Rule(when="always", then="move"),
+            ),
+        )
 
-    if pulls < spec.boxes or boxes & targets:
+    if not path <= interior:
         return None
 
     walls = frozenset(
         (x, y)
-        for x in range(spec.width)
-        for y in range(spec.height)
-        if x in (0, spec.width - 1) or y in (0, spec.height - 1)
+        for x in range(width)
+        for y in range(height)
+        if x in (0, width - 1) or y in (0, height - 1) or (x, y) not in path
     )
-    return Puzzle(
+    puzzle = Puzzle(
         id=f"daily-{day.isoformat()}-{spec.name}",
         name=f"Daily {spec.name}",
-        width=spec.width,
-        height=spec.height,
+        width=width,
+        height=height,
         walls=walls,
-        boxes=frozenset(boxes),
-        targets=frozenset(targets),
+        boxes=frozenset(boxes_cells),
+        targets=frozenset(target_cells),
         robot=robot,
-        facing=rng.choice(FACINGS),
+        facing=facing,
         max_ticks=200,
+        solution_ruleset=solution,
     )
+    if run(puzzle, solution).status != "won":
+        return None
+    try:
+        moves = solve(puzzle)
+    except SolverLimit:
+        return None
+    if moves is None or len(moves) < spec.min_solution:
+        return None
+    return puzzle

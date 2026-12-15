@@ -18,6 +18,7 @@ DELTAS: dict[str, Cell] = {
 }
 TURN_RIGHT = {"N": "E", "E": "S", "S": "W", "W": "N"}
 TURN_LEFT = {target: source for source, target in TURN_RIGHT.items()}
+TURN_AROUND = {facing: TURN_LEFT[TURN_LEFT[facing]] for facing in DELTAS}
 MAX_TICKS = 2000
 
 
@@ -137,12 +138,35 @@ def _condition_holds(
     boxes: set[Cell],
 ) -> bool:
     ahead = _ahead(robot, facing)
+    left = _ahead(robot, TURN_LEFT[facing])
+    right = _ahead(robot, TURN_RIGHT[facing])
+    behind = _ahead(robot, TURN_AROUND[facing])
     if condition == "box_ahead":
         return ahead in boxes
     if condition == "wall_ahead":
         return not puzzle.walkable(ahead)
     if condition == "target_ahead":
         return ahead in puzzle.targets
+    if condition == "box_left":
+        return left in boxes
+    if condition == "target_left":
+        return left in puzzle.targets
+    if condition == "wall_left":
+        return not puzzle.walkable(left)
+    if condition == "box_right":
+        return right in boxes
+    if condition == "target_right":
+        return right in puzzle.targets
+    if condition == "wall_right":
+        return not puzzle.walkable(right)
+    if condition == "box_behind":
+        return behind in boxes
+    if condition == "target_behind":
+        return behind in puzzle.targets
+    if condition == "box_on_target":
+        return any(box in puzzle.targets for box in boxes)
+    if condition == "box_ahead_on_target":
+        return ahead in boxes and ahead in puzzle.targets
     if condition == "always":
         return True
     return False
@@ -160,6 +184,8 @@ def _apply(
         return robot, TURN_LEFT[facing], boxes
     if action == "turn_right":
         return robot, TURN_RIGHT[facing], boxes
+    if action == "turn_around":
+        return robot, TURN_AROUND[facing], boxes
     if action == "wait":
         return robot, facing, boxes
     if action != "move":

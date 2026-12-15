@@ -6,6 +6,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ruledriven_sokoban.ruleset import InvalidRuleset, Ruleset
+
 Cell = tuple[int, int]
 FACINGS = ("N", "E", "S", "W")
 
@@ -34,6 +36,7 @@ class Puzzle:
     robot: Cell
     facing: str
     max_ticks: int = 200
+    solution_ruleset: Ruleset | None = None
 
     def walkable(self, cell: Cell) -> bool:
         """True for a floor cell inside the grid."""
@@ -58,7 +61,9 @@ class Puzzle:
             max_ticks = int(data.get("max_ticks", 200))
             puzzle_id = str(data["id"])
             name = str(data["name"])
-        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            raw_solution = data.get("solution_ruleset")
+            solution_ruleset = Ruleset.from_dict(raw_solution) if raw_solution else None
+        except (KeyError, TypeError, ValueError, InvalidRuleset, IndexError) as exc:
             raise ValueError("Invalid puzzle data.") from exc
         if facing not in FACINGS:
             raise ValueError(f"Facing must be one of: {', '.join(FACINGS)}.")
@@ -77,10 +82,11 @@ class Puzzle:
             robot=robot,
             facing=facing,
             max_ticks=max_ticks,
+            solution_ruleset=solution_ruleset,
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "width": self.width,
@@ -92,6 +98,9 @@ class Puzzle:
             "facing": self.facing,
             "max_ticks": self.max_ticks,
         }
+        if self.solution_ruleset is not None:
+            data["solution_ruleset"] = self.solution_ruleset.to_dict()
+        return data
 
 
 def parse_layout(layout: Sequence[str], *, id: str, name: str, facing: str = "E") -> Puzzle:
