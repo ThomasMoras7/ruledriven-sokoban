@@ -182,6 +182,42 @@ def test_box_ahead_on_target_condition() -> None:
     assert result.frames[1].facing == "N"
 
 
+def test_box_left_condition() -> None:
+    puzzle = parse_layout(("#####", "#bT #", "#R  #", "#####"), id="box-left", name="Box left")
+    ruleset = Ruleset(rules=(Rule(when="box_left", then="turn_left"),))
+
+    result = run(puzzle, ruleset, max_ticks=1)
+
+    assert result.frames[1].facing == "N"
+
+
+def test_target_right_condition() -> None:
+    puzzle = parse_layout(("#####", "#R  #", "#Tb #", "#####"), id="target-right", name="Target right")
+    ruleset = Ruleset(rules=(Rule(when="target_right", then="turn_right"),))
+
+    result = run(puzzle, ruleset, max_ticks=1)
+
+    assert result.frames[1].facing == "S"
+
+
+def test_target_behind_condition() -> None:
+    puzzle = parse_layout(("#####", "#TRb#", "#####"), id="target-behind", name="Target behind")
+    ruleset = Ruleset(rules=(Rule(when="target_behind", then="wait"),))
+
+    result = run(puzzle, ruleset, max_ticks=1)
+
+    assert result.frames[1].action == "wait"
+
+
+def test_box_behind_condition() -> None:
+    puzzle = parse_layout(("#####", "#bRT#", "#####"), id="box-behind", name="Box behind")
+    ruleset = Ruleset(rules=(Rule(when="box_behind", then="wait"),))
+
+    result = run(puzzle, ruleset, max_ticks=1)
+
+    assert result.frames[1].action == "wait"
+
+
 def test_blocked_move_keeps_the_robot_in_place() -> None:
     puzzle = parse_layout(POC_LAYOUT, id="facing-wall", name="Facing a wall", facing="N")
 
