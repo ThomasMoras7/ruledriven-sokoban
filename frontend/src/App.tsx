@@ -156,6 +156,12 @@ export default function App() {
     }
   }
 
+  function loadSolutionRules() {
+    if (puzzle?.solution_ruleset) {
+      changeRules(puzzle.solution_ruleset.rules);
+    }
+  }
+
   return (
     <div className="app">
       <header className="header">
@@ -220,9 +226,19 @@ export default function App() {
           <section className="panel">
             <div className="panel-head">
               <h2>Rules</h2>
-              <button type="button" className="ghost" onClick={loadStarterRules} disabled={starterRules.length === 0}>
-                Defaults
-              </button>
+              <div className="panel-actions">
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={loadSolutionRules}
+                  disabled={!puzzle.solution_ruleset}
+                >
+                  Solution
+                </button>
+                <button type="button" className="ghost" onClick={loadStarterRules} disabled={starterRules.length === 0}>
+                  Defaults
+                </button>
+              </div>
             </div>
             <RulesEditor
               rules={rules}

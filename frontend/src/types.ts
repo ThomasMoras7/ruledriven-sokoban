@@ -18,6 +18,7 @@ export interface Puzzle {
 export interface DailyPuzzle extends Puzzle {
   day: string;
   difficulty: Difficulty;
+  solution_ruleset: Ruleset;
 }
 
 export interface Rule {
