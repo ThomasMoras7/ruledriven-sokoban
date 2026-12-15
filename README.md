@@ -17,12 +17,12 @@ Rules look like this:
 
 | Rule | Condition | Action |
 |------|-----------|--------|
-| 1 | a box is ahead | push the box |
-| 2 | a wall is ahead | turn right |
-| 3 | always | move forward |
+| 1 | a wall is ahead | turn right |
+| 2 | always | move forward |
 
 This "wall follower" ruleset walks the room clockwise and pushes the box onto
-the target in 10 ticks. Change the order or remove a rule to see the robot
+the target in 10 ticks. A move into a box pushes it; if the cell behind the box
+is blocked, nothing moves. Change the order or remove a rule to see the robot
 fail.
 
 Not in the POC: procedural generation, solver, database, accounts.
@@ -80,7 +80,6 @@ cd frontend && npm run build
     "name": "Wall follower",
     "version": 1,
     "rules": [
-      { "when": "box_ahead", "then": "push" },
       { "when": "wall_ahead", "then": "turn_right" },
       { "when": "always", "then": "move" }
     ]
@@ -89,7 +88,9 @@ cd frontend && npm run build
 ```
 
 Conditions: `box_ahead`, `wall_ahead`, `target_ahead`, `always`.
-Actions: `push`, `move`, `turn_right`, `turn_left`, `wait`.
+Actions: `move`, `turn_right`, `turn_left`, `wait`.
+
+`move` pushes a box ahead when the cell behind it is free.
 
 A run ends with `won`, `stuck` (no rule matches) or `limit` (tick budget).
 
