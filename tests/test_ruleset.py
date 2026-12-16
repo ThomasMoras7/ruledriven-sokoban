@@ -43,3 +43,34 @@ def test_starter_ruleset_has_priority_order() -> None:
     conditions = [rule.when for rule in DEFAULT_RULESET.rules]
 
     assert conditions == ["wall_ahead", "always"]
+
+
+def test_composite_conditions_round_trip() -> None:
+    data = {
+        "name": "Composite",
+        "version": 1,
+        "rules": [
+            {
+                "when": {"all": ["box_right", {"not": {"boxes_on_target_at_least": 1}}]},
+                "then": "turn_right",
+            },
+            {"when": {"any": ["wall_ahead", {"not": "box_left"}]}, "then": "turn_left"},
+            {"when": {"not": "wall_ahead"}, "then": "move"},
+            {"when": {"boxes_on_target_at_least": 2}, "then": "wait"},
+        ],
+    }
+
+    assert Ruleset.from_dict(data).to_dict() == data
+
+
+def test_invalid_composite_conditions_are_rejected() -> None:
+    with pytest.raises(InvalidRuleset, match="positive integer"):
+        Rule(when={"boxes_on_target_at_least": 0}, then="move")
+    with pytest.raises(InvalidRuleset, match="non-empty"):
+        Rule(when={"all": []}, then="move")
+    with pytest.raises(InvalidRuleset, match="at most"):
+        Rule(when={"any": ["always", "always", "always", "always", "always"]}, then="move")
+    with pytest.raises(InvalidRuleset, match="Unknown condition"):
+        Rule(when={"not": "moon_phase"}, then="move")
+    with pytest.raises(InvalidRuleset, match="Expected"):
+        Rule(when={"all": [{"any": ["always", "wall_ahead"]}]}, then="move")

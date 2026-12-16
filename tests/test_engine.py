@@ -225,3 +225,55 @@ def test_blocked_move_keeps_the_robot_in_place() -> None:
 
     assert result.frames[1].robot == (1, 1)
     assert result.frames[1].facing == "N"
+
+
+def test_not_condition_inverts_the_atom() -> None:
+    ruleset = Ruleset(
+        rules=(
+            Rule(when={"not": "wall_left"}, then="turn_left"),
+            Rule(when="always", then="wait"),
+        )
+    )
+
+    result = run(POC_PUZZLE, ruleset, max_ticks=1)
+
+    assert result.frames[1].action == "wait"
+
+
+def test_all_and_any_conditions_combine_clauses() -> None:
+    matching = Ruleset(
+        rules=(
+            Rule(when={"all": ["wall_left", {"not": "box_ahead"}]}, then="turn_right"),
+            Rule(when="always", then="wait"),
+        )
+    )
+    other = Ruleset(
+        rules=(
+            Rule(when={"any": ["box_ahead", "wall_left"]}, then="turn_left"),
+            Rule(when="always", then="wait"),
+        )
+    )
+
+    assert run(POC_PUZZLE, matching, max_ticks=1).frames[1].action == "turn_right"
+    assert run(POC_PUZZLE, other, max_ticks=1).frames[1].action == "turn_left"
+
+
+def test_boxes_on_target_at_least_counts_placed_boxes() -> None:
+    puzzle = parse_layout(("######", "#R*bT#", "######"), id="placed", name="Placed")
+    one_placed = Ruleset(rules=(Rule(when={"boxes_on_target_at_least": 1}, then="wait"),))
+    two_placed = Ruleset(
+        rules=(
+            Rule(when={"boxes_on_target_at_least": 2}, then="wait"),
+            Rule(when="always", then="move"),
+        )
+    )
+    negated_one = Ruleset(
+        rules=(
+            Rule(when={"not": {"boxes_on_target_at_least": 1}}, then="wait"),
+            Rule(when="always", then="turn_left"),
+        )
+    )
+
+    assert run(puzzle, one_placed, max_ticks=1).frames[1].action == "wait"
+    assert run(puzzle, two_placed, max_ticks=1).frames[1].action == "move"
+    assert run(puzzle, negated_one, max_ticks=1).frames[1].action == "turn_left"

@@ -49,7 +49,46 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "turn_around",
         "wait",
     }
+    assert {option["value"] for option in body["condition_subjects"]} == {
+        "box",
+        "target",
+        "wall",
+        "box_on_target",
+        "box_ahead_on_target",
+        "boxes_on_target_at_least",
+        "always",
+    }
+    assert [option["value"] for option in body["condition_directions"]] == [
+        "ahead",
+        "left",
+        "right",
+        "behind",
+    ]
+    assert body["condition_counts"] == [1, 2, 3]
     assert body["max_rules"] == 20
+
+
+def test_composite_ruleset_runs_through_the_api() -> None:
+    payload = {
+        "ruleset": {
+            "name": "Composite",
+            "version": 1,
+            "rules": [
+                {
+                    "when": {"all": ["box_right", {"not": {"boxes_on_target_at_least": 1}}]},
+                    "then": "turn_right",
+                },
+                {"when": {"any": ["wall_ahead", "box_left"]}, "then": "turn_left"},
+                {"when": "always", "then": "move"},
+            ],
+        }
+    }
+
+    response = client.post("/api/run", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["status"] in {"won", "stuck", "limit"}
+
 
 
 def test_starter_ruleset_solves_through_the_api() -> None:

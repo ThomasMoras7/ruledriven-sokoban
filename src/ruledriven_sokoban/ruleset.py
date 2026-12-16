@@ -31,37 +31,111 @@ ACTION_LABELS = {
 CONDITIONS = tuple(CONDITION_LABELS)
 ACTIONS = tuple(ACTION_LABELS)
 MAX_RULES = 20
+MAX_CONDITION_CLAUSES = 4
+
+# The UI builds a condition from a subject (box, target, wall, state) and a
+# direction or count, then combines clauses with AND/OR and optional NOT.
+CONDITION_SUBJECTS = (
+    {"value": "box", "label": "Box", "kind": "direction"},
+    {"value": "target", "label": "Target", "kind": "direction"},
+    {"value": "wall", "label": "Wall", "kind": "direction"},
+    {"value": "box_on_target", "label": "Box on target", "kind": "atomic"},
+    {"value": "box_ahead_on_target", "label": "Box ahead on target", "kind": "atomic"},
+    {"value": "boxes_on_target_at_least", "label": "Boxes on target", "kind": "count"},
+    {"value": "always", "label": "Always", "kind": "atomic"},
+)
+CONDITION_DIRECTIONS = (
+    {"value": "ahead", "label": "ahead"},
+    {"value": "left", "label": "left"},
+    {"value": "right", "label": "right"},
+    {"value": "behind", "label": "behind"},
+)
+CONDITION_COUNTS = (1, 2, 3)
 
 # The single source the UI reads for its selects.
 CATALOG = {
     "conditions": [{"value": value, "label": label} for value, label in CONDITION_LABELS.items()],
+    "condition_subjects": [dict(subject) for subject in CONDITION_SUBJECTS],
+    "condition_directions": [dict(direction) for direction in CONDITION_DIRECTIONS],
+    "condition_counts": list(CONDITION_COUNTS),
     "actions": [{"value": value, "label": label} for value, label in ACTION_LABELS.items()],
     "max_rules": MAX_RULES,
 }
+
+Condition = str | dict[str, Any]
 
 
 class InvalidRuleset(ValueError):
     """Raised when a ruleset cannot be read."""
 
 
+def _validate_atom(value: Any) -> None:
+    if not isinstance(value, str) or value not in CONDITIONS:
+        raise InvalidRuleset(
+            f"Unknown condition '{value}'. Use one of: {', '.join(CONDITIONS)}."
+        )
+
+
+def _validate_leaf(value: Any) -> None:
+    if isinstance(value, str):
+        _validate_atom(value)
+        return
+    if isinstance(value, dict) and set(value) == {"boxes_on_target_at_least"}:
+        count = value["boxes_on_target_at_least"]
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            raise InvalidRuleset("'boxes_on_target_at_least' must be a positive integer.")
+        return
+    raise InvalidRuleset("Expected an atomic condition or a box count condition.")
+
+
+def _validate_clause(value: Any) -> None:
+    if isinstance(value, dict) and set(value) == {"not"}:
+        _validate_leaf(value["not"])
+        return
+    _validate_leaf(value)
+
+
+def _validate_condition(value: Any) -> None:
+    if isinstance(value, str):
+        _validate_atom(value)
+        return
+    if not isinstance(value, dict):
+        raise InvalidRuleset("A condition must be a name or an object.")
+    keys = set(value)
+    if keys == {"boxes_on_target_at_least"}:
+        _validate_leaf(value)
+        return
+    if keys == {"not"}:
+        _validate_leaf(value["not"])
+        return
+    if keys in ({"all"}, {"any"}):
+        key = next(iter(keys))
+        raw = value[key]
+        if not isinstance(raw, list) or not raw:
+            raise InvalidRuleset(f"'{key}' needs a non-empty list of conditions.")
+        if len(raw) > MAX_CONDITION_CLAUSES:
+            raise InvalidRuleset(f"'{key}' holds at most {MAX_CONDITION_CLAUSES} conditions.")
+        for clause in raw:
+            _validate_clause(clause)
+        return
+    raise InvalidRuleset(f"Unknown condition '{value}'.")
+
+
 @dataclass(frozen=True)
 class Rule:
     """One ordered rule: when the condition holds, run the action."""
 
-    when: str
+    when: Condition
     then: str
 
     def __post_init__(self) -> None:
-        if self.when not in CONDITIONS:
-            raise InvalidRuleset(
-                f"Unknown condition '{self.when}'. Use one of: {', '.join(CONDITIONS)}."
-            )
+        _validate_condition(self.when)
         if self.then not in ACTIONS:
             raise InvalidRuleset(
                 f"Unknown action '{self.then}'. Use one of: {', '.join(ACTIONS)}."
             )
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, Any]:
         return {"when": self.when, "then": self.then}
 
     @classmethod
@@ -71,7 +145,7 @@ class Rule:
         missing = {"when", "then"} - set(data)
         if missing:
             raise InvalidRuleset(f"Each rule needs 'when' and 'then'. Missing: {', '.join(sorted(missing))}.")
-        return cls(when=str(data["when"]), then=str(data["then"]))
+        return cls(when=data["when"], then=str(data["then"]))
 
 
 @dataclass(frozen=True)

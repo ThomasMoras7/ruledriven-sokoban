@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ruledriven_sokoban.puzzle import Puzzle
-from ruledriven_sokoban.ruleset import Rule, Ruleset
+from ruledriven_sokoban.ruleset import Condition, Rule, Ruleset
 
 Cell = tuple[int, int]
 
@@ -132,11 +132,29 @@ def _first_match(
 
 def _condition_holds(
     puzzle: Puzzle,
-    condition: str,
+    condition: Condition,
     robot: Cell,
     facing: str,
     boxes: set[Cell],
 ) -> bool:
+    if not isinstance(condition, str):
+        if "all" in condition:
+            return all(
+                _condition_holds(puzzle, clause, robot, facing, boxes)
+                for clause in condition["all"]
+            )
+        if "any" in condition:
+            return any(
+                _condition_holds(puzzle, clause, robot, facing, boxes)
+                for clause in condition["any"]
+            )
+        if "not" in condition:
+            return not _condition_holds(puzzle, condition["not"], robot, facing, boxes)
+        if "boxes_on_target_at_least" in condition:
+            placed = sum(1 for box in boxes if box in puzzle.targets)
+            return placed >= condition["boxes_on_target_at_least"]
+        return False
+
     ahead = _ahead(robot, facing)
     left = _ahead(robot, TURN_LEFT[facing])
     right = _ahead(robot, TURN_RIGHT[facing])

@@ -45,7 +45,7 @@ def _today() -> date:
 
 
 class RuleIn(BaseModel):
-    when: str
+    when: str | dict[str, Any]
     then: str
 
 
