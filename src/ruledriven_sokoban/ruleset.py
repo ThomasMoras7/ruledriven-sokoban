@@ -118,3 +118,13 @@ DEFAULT_RULESET = Ruleset(
         Rule(when="always", then="move"),
     ),
 )
+
+LEFT_WALL_FOLLOWER = Ruleset(
+    name="Left wall follower",
+    rules=(
+        Rule(when="wall_ahead", then="turn_left"),
+        Rule(when="always", then="move"),
+    ),
+)
+
+WALL_FOLLOWERS = (DEFAULT_RULESET, LEFT_WALL_FOLLOWER)
