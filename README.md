@@ -13,7 +13,7 @@ The rules are data, not code. A ruleset always gives the same run.
 - A seeded generator. It builds an open room with sparse pillars from five layouts: a lane push, a perpendicular corner push, a pillar turn that pushes a chain of boxes, a shuttle that drops boxes in several columns, and a zigzag route. Every puzzle comes with a solution ruleset.
 - A breadth-first solver. It checks every generated puzzle and returns a shortest solution; it pushes chains like the engine. Each difficulty enforces a minimum optimal solution length.
 - Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9, with 1, 2 and 4 interior pillars and a minimum of 4, 8 and 12 optimal moves. Box counts did not increase.
-- Composite conditions: subject and direction selects (`box`, `target`, `wall` with `ahead`, `left`, `right`, `behind`), a box count condition, `NOT`, and `AND`/`OR` groups.
+- Composite conditions: subject and direction selects (`box` and `target` with `ahead`, `left`, `right`, `behind`; `wall` with `ahead`, `left`, `right`), a box count condition, `NOT`, and `AND`/`OR` groups.
 - A solution ruleset for every daily puzzle. The API returns it, and the UI **Solution** button loads it.
 - PostgreSQL stores each daily puzzle once. Without `DATABASE_URL`, the API keeps puzzles in memory for development.
 - An ordered ruleset: the robot applies the first matching rule on every tick.
@@ -113,7 +113,7 @@ difficulty. It uses the in-memory store; the Docker stack covers PostgreSQL.
 | GET | `/api/daily/{difficulty}` | Daily puzzle and its solution; optional `day=YYYY-MM-DD` |
 | GET | `/api/puzzle` | The fixed POC puzzle (legacy) |
 | GET | `/api/ruleset/default` | The starter ruleset |
-| GET | `/api/catalog` | Condition subjects, directions, counts, legacy conditions, and actions |
+| GET | `/api/catalog` | Condition subjects, directions, counts, clause limit, legacy conditions, and actions |
 | POST | `/api/run` | Run a ruleset and return every frame |
 
 `POST /api/run` body:
@@ -157,8 +157,9 @@ A condition can also be an object:
 - `{ "all": [clauses] }` is true when every clause holds; `{ "any": [clauses] }` when one holds.
 - A clause is an atom, a count condition, or `{ "not": ... }`. A group holds 1 to 4 clauses; groups do not nest.
 
-The catalogue exposes `condition_subjects`, `condition_directions` and
-`condition_counts` so the UI can build a condition from separate selects.
+The catalogue exposes `condition_subjects` (each directional subject lists its
+allowed `directions`), `condition_directions`, `condition_counts` and
+`max_condition_clauses` so the UI can build a condition from separate selects.
 
 `move` pushes a box or a chain of boxes ahead when the cell after the last box is free.
 
