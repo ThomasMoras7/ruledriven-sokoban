@@ -21,8 +21,14 @@ export interface DailyPuzzle extends Puzzle {
   solution_ruleset: Ruleset;
 }
 
+export type CountCondition = { boxes_on_target_at_least: number };
+export type LeafCondition = string | CountCondition;
+export type Clause = LeafCondition | { not: LeafCondition };
+export type CompositeCondition = { all: Clause[] } | { any: Clause[] };
+export type Condition = Clause | CompositeCondition;
+
 export interface Rule {
-  when: string;
+  when: Condition;
   then: string;
 }
 
@@ -37,8 +43,15 @@ export interface CatalogOption {
   label: string;
 }
 
+export interface CatalogSubject extends CatalogOption {
+  kind: "direction" | "atomic" | "count";
+}
+
 export interface Catalog {
   conditions: CatalogOption[];
+  condition_subjects: CatalogSubject[];
+  condition_directions: CatalogOption[];
+  condition_counts: number[];
   actions: CatalogOption[];
   max_rules: number;
 }

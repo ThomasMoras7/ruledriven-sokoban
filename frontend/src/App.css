@@ -294,16 +294,99 @@ button.ghost {
 
 .rule-body {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
 }
 
-.rule-body label {
+.rule-body label,
+.rule-if {
   display: grid;
   grid-template-columns: 44px 1fr;
   gap: 8px;
-  align-items: center;
+  align-items: start;
   color: var(--muted);
   font-size: 13px;
+}
+
+.rule-if > span {
+  padding-top: 5px;
+}
+
+.condition-editor {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.condition-mode {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  align-items: center;
+}
+
+.condition-mode select {
+  width: auto;
+  min-width: 110px;
+}
+
+.clause-list {
+  display: grid;
+  gap: 5px;
+}
+
+.clause {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.clause select {
+  width: auto;
+  flex: 0 1 62px;
+  min-width: 0;
+}
+
+.clause select[aria-label="Condition subject"] {
+  flex: 1 1 150px;
+}
+
+.clause-connector {
+  width: 30px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.clause-not {
+  display: inline-flex !important;
+  grid-template-columns: none !important;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  white-space: nowrap;
+}
+
+.clause-not input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.remove-clause {
+  padding: 4px 6px;
+}
+
+.add-clause {
+  justify-self: start;
+  padding: 3px 9px;
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 select {
