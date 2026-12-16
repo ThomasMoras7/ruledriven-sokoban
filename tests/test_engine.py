@@ -164,6 +164,23 @@ def test_wall_right_condition() -> None:
     assert result.frames[1].facing == "S"
 
 
+def test_wall_behind_condition() -> None:
+    ruleset = Ruleset(
+        rules=(
+            Rule(when="wall_behind", then="turn_around"),
+            Rule(when="always", then="move"),
+        )
+    )
+    open_behind = parse_layout(("#####", "#bRT#", "#####"), id="wall-behind", name="Wall behind")
+
+    against_wall = run(POC_PUZZLE, ruleset, max_ticks=1)
+    free_behind = run(open_behind, ruleset, max_ticks=1)
+
+    assert against_wall.frames[1].facing == "W"
+    assert free_behind.frames[1].robot == (3, 1)
+    assert free_behind.frames[1].action == "move"
+
+
 def test_box_on_target_condition() -> None:
     puzzle = parse_layout(("#######", "#R *bT#", "#######"), id="box-on-target", name="Box on target")
     ruleset = Ruleset(rules=(Rule(when="box_on_target", then="wait"),))

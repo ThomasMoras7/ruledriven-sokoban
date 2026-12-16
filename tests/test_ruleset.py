@@ -82,5 +82,6 @@ def test_every_catalog_subject_direction_pair_is_valid() -> None:
             continue
         for direction in subject["directions"]:
             Rule(when=f"{subject['value']}_{direction}", then="wait")
-    with pytest.raises(InvalidRuleset, match="Unknown condition"):
-        Rule(when="wall_behind", then="wait")
+    wall = next(subject for subject in CATALOG["condition_subjects"] if subject["value"] == "wall")
+    assert wall["directions"] == ["ahead", "left", "right", "behind"]
+    assert Rule(when="wall_behind", then="wait").when == "wall_behind"

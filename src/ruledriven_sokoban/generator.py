@@ -46,6 +46,7 @@ _MIRROR_CONDITION = {
     "target_right": "target_left",
     "wall_left": "wall_right",
     "wall_right": "wall_left",
+    "wall_behind": "wall_behind",
 }
 _MIRROR_ACTION = {"turn_left": "turn_right", "turn_right": "turn_left"}
 _MIRROR_FACING = {"N": "S", "S": "N", "E": "E", "W": "W"}

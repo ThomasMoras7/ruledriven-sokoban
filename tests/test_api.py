@@ -36,6 +36,7 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "box_right",
         "target_right",
         "wall_right",
+        "wall_behind",
         "box_behind",
         "target_behind",
         "box_on_target",
@@ -65,7 +66,7 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "behind",
     ]
     wall = next(option for option in body["condition_subjects"] if option["value"] == "wall")
-    assert wall["directions"] == ["ahead", "left", "right"]
+    assert wall["directions"] == ["ahead", "left", "right", "behind"]
     assert body["condition_counts"] == [1, 2, 3]
     assert body["max_condition_clauses"] == 4
     assert body["max_rules"] == 20

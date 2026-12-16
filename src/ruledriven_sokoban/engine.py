@@ -177,6 +177,8 @@ def _condition_holds(
         return right in puzzle.targets
     if condition == "wall_right":
         return not puzzle.walkable(right)
+    if condition == "wall_behind":
+        return not puzzle.walkable(behind)
     if condition == "box_behind":
         return behind in boxes
     if condition == "target_behind":

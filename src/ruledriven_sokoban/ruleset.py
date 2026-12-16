@@ -15,6 +15,7 @@ CONDITION_LABELS = {
     "box_right": "a box is on the right",
     "target_right": "a target is on the right",
     "wall_right": "a wall is on the right",
+    "wall_behind": "a wall is behind",
     "box_behind": "a box is behind",
     "target_behind": "a target is behind",
     "box_on_target": "a box is on a target",
@@ -44,7 +45,7 @@ CONDITION_DIRECTIONS = (
 CONDITION_SUBJECTS = (
     {"value": "box", "label": "Box", "kind": "direction", "directions": ["ahead", "left", "right", "behind"]},
     {"value": "target", "label": "Target", "kind": "direction", "directions": ["ahead", "left", "right", "behind"]},
-    {"value": "wall", "label": "Wall", "kind": "direction", "directions": ["ahead", "left", "right"]},
+    {"value": "wall", "label": "Wall", "kind": "direction", "directions": ["ahead", "left", "right", "behind"]},
     {"value": "box_on_target", "label": "Box on target", "kind": "atomic"},
     {"value": "box_ahead_on_target", "label": "Box ahead on target", "kind": "atomic"},
     {"value": "boxes_on_target_at_least", "label": "Boxes on target", "kind": "count"},
