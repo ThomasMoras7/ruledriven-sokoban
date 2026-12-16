@@ -10,9 +10,9 @@ The rules are data, not code. A ruleset always gives the same run.
 ## What the MVP does
 
 - A daily puzzle for `easy`, `medium` and `hard`, deterministic from the UTC date and the difficulty.
-- A seeded generator. It builds a wall-guided corridor with turns or a dead-end branch, then a chain of boxes and targets. Every puzzle comes with a solution ruleset.
+- A seeded generator. It builds an open room with one or two pillars, a line of boxes and a line of targets. Every puzzle comes with a solution ruleset.
 - A breadth-first solver. It checks every generated puzzle and returns a shortest solution; it pushes chains like the engine.
-- Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9.
+- Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9, with 1, 1 and 2 interior pillars.
 - A solution ruleset for every daily puzzle. The API returns it, and the UI **Solution** button loads it.
 - PostgreSQL stores each daily puzzle once. Without `DATABASE_URL`, the API keeps puzzles in memory for development.
 - An ordered ruleset: the robot applies the first matching rule on every tick.
@@ -30,10 +30,12 @@ This "wall follower" ruleset walks the room clockwise and pushes the box onto
 the target in 10 ticks on the fixed POC puzzle. A move into a box pushes it, and
 also pushes a chain of boxes when the cell after the last box is free. If that
 cell is blocked, nothing moves. Change the order or remove a rule to see the
-robot fail. The starter ruleset fails on every generated daily puzzle. For a
-daily puzzle, click **Solution** to load its ruleset: one rule turns at the wall
-(`turn_left`) or turns around when the box is behind (`turn_around`), the other
-moves forward.
+robot fail. The starter ruleset fails on every generated daily puzzle: it only
+walks the edge of the open room, and a left-turn wall follower fails too. For a
+daily puzzle, click **Solution** to load its ruleset. Easy turns toward a box
+beside the robot lane (`box_right` or `box_left`) and moves forward. Medium and
+hard add `box_ahead_on_target → turn_around` and `wall_ahead` to return to the
+lane after each box.
 
 Not in the MVP: accounts, leaderboard, metrics, CI/CD, deployment.
 
@@ -91,8 +93,9 @@ cd frontend && npm run build
 ```
 
 The suite generates a week of puzzles for all three difficulties, checks a
-classic solution, and runs each solution ruleset. It uses the in-memory store;
-the Docker stack covers PostgreSQL.
+classic solution, runs each solution ruleset, and checks that both wall
+followers fail. It uses the in-memory store; the Docker stack covers
+PostgreSQL.
 
 ## API
 
@@ -140,7 +143,7 @@ A run ends with `won`, `stuck` (no rule matches) or `limit` (tick budget).
 | Path | Content |
 |------|---------|
 | `src/ruledriven_sokoban/puzzle.py` | Puzzle data, ASCII map parser, fixed POC puzzle |
-| `src/ruledriven_sokoban/generator.py` | Seeded corridor generator, difficulty settings, solution rulesets |
+| `src/ruledriven_sokoban/generator.py` | Seeded open-room generator, difficulty settings, solution rulesets |
 | `src/ruledriven_sokoban/solver.py` | Breadth-first solver |
 | `src/ruledriven_sokoban/daily.py` | Daily selection and the store contract |
 | `src/ruledriven_sokoban/store.py` | PostgreSQL store |
