@@ -33,7 +33,7 @@ ARCHETYPES: dict[str, tuple[str, ...]] = {
     "hard": ("lane", "corner", "pillar"),
 }
 MAX_ATTEMPTS = 20
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 
 _MIRROR_CONDITION = {
     "box_left": "box_right",
