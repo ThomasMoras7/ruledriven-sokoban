@@ -35,20 +35,20 @@ MAX_CONDITION_CLAUSES = 4
 
 # The UI builds a condition from a subject (box, target, wall, state) and a
 # direction or count, then combines clauses with AND/OR and optional NOT.
-CONDITION_SUBJECTS = (
-    {"value": "box", "label": "Box", "kind": "direction"},
-    {"value": "target", "label": "Target", "kind": "direction"},
-    {"value": "wall", "label": "Wall", "kind": "direction"},
-    {"value": "box_on_target", "label": "Box on target", "kind": "atomic"},
-    {"value": "box_ahead_on_target", "label": "Box ahead on target", "kind": "atomic"},
-    {"value": "boxes_on_target_at_least", "label": "Boxes on target", "kind": "count"},
-    {"value": "always", "label": "Always", "kind": "atomic"},
-)
 CONDITION_DIRECTIONS = (
     {"value": "ahead", "label": "ahead"},
     {"value": "left", "label": "left"},
     {"value": "right", "label": "right"},
     {"value": "behind", "label": "behind"},
+)
+CONDITION_SUBJECTS = (
+    {"value": "box", "label": "Box", "kind": "direction", "directions": ["ahead", "left", "right", "behind"]},
+    {"value": "target", "label": "Target", "kind": "direction", "directions": ["ahead", "left", "right", "behind"]},
+    {"value": "wall", "label": "Wall", "kind": "direction", "directions": ["ahead", "left", "right"]},
+    {"value": "box_on_target", "label": "Box on target", "kind": "atomic"},
+    {"value": "box_ahead_on_target", "label": "Box ahead on target", "kind": "atomic"},
+    {"value": "boxes_on_target_at_least", "label": "Boxes on target", "kind": "count"},
+    {"value": "always", "label": "Always", "kind": "atomic"},
 )
 CONDITION_COUNTS = (1, 2, 3)
 
@@ -58,6 +58,7 @@ CATALOG = {
     "condition_subjects": [dict(subject) for subject in CONDITION_SUBJECTS],
     "condition_directions": [dict(direction) for direction in CONDITION_DIRECTIONS],
     "condition_counts": list(CONDITION_COUNTS),
+    "max_condition_clauses": MAX_CONDITION_CLAUSES,
     "actions": [{"value": value, "label": label} for value, label in ACTION_LABELS.items()],
     "max_rules": MAX_RULES,
 }

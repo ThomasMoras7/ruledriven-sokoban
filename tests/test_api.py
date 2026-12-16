@@ -64,8 +64,32 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "right",
         "behind",
     ]
+    wall = next(option for option in body["condition_subjects"] if option["value"] == "wall")
+    assert wall["directions"] == ["ahead", "left", "right"]
     assert body["condition_counts"] == [1, 2, 3]
+    assert body["max_condition_clauses"] == 4
     assert body["max_rules"] == 20
+
+
+def test_every_catalog_direction_pair_runs_through_the_api() -> None:
+    catalog = client.get("/api/catalog").json()
+    for subject in catalog["condition_subjects"]:
+        if subject["kind"] != "direction":
+            continue
+        for direction in subject["directions"]:
+            response = client.post(
+                "/api/run",
+                json={
+                    "ruleset": {
+                        "name": "Catalog pair",
+                        "version": 1,
+                        "rules": [
+                            {"when": f"{subject['value']}_{direction}", "then": "wait"},
+                        ],
+                    }
+                },
+            )
+            assert response.status_code == 200, (subject["value"], direction, response.text)
 
 
 def test_composite_ruleset_runs_through_the_api() -> None:

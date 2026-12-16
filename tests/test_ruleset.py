@@ -1,6 +1,6 @@
 import pytest
 
-from ruledriven_sokoban.ruleset import DEFAULT_RULESET, InvalidRuleset, Rule, Ruleset
+from ruledriven_sokoban.ruleset import CATALOG, DEFAULT_RULESET, InvalidRuleset, Rule, Ruleset
 
 
 def test_ruleset_round_trip() -> None:
@@ -74,3 +74,13 @@ def test_invalid_composite_conditions_are_rejected() -> None:
         Rule(when={"not": "moon_phase"}, then="move")
     with pytest.raises(InvalidRuleset, match="Expected"):
         Rule(when={"all": [{"any": ["always", "wall_ahead"]}]}, then="move")
+
+
+def test_every_catalog_subject_direction_pair_is_valid() -> None:
+    for subject in CATALOG["condition_subjects"]:
+        if subject["kind"] != "direction":
+            continue
+        for direction in subject["directions"]:
+            Rule(when=f"{subject['value']}_{direction}", then="wait")
+    with pytest.raises(InvalidRuleset, match="Unknown condition"):
+        Rule(when="wall_behind", then="wait")
