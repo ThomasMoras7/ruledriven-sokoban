@@ -10,9 +10,10 @@ The rules are data, not code. A ruleset always gives the same run.
 ## What the MVP does
 
 - A daily puzzle for `easy`, `medium` and `hard`, deterministic from the UTC date and the difficulty.
-- A seeded generator. It builds an open room with one or two pillars from three layouts: a lane push, a perpendicular corner push, and a pillar turn that pushes a chain of boxes. Every puzzle comes with a solution ruleset.
-- A breadth-first solver. It checks every generated puzzle and returns a shortest solution; it pushes chains like the engine.
-- Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9, with 1, 1 and 2 interior pillars.
+- A seeded generator. It builds an open room with sparse pillars from five layouts: a lane push, a perpendicular corner push, a pillar turn that pushes a chain of boxes, a shuttle that drops boxes in several columns, and a zigzag route. Every puzzle comes with a solution ruleset.
+- A breadth-first solver. It checks every generated puzzle and returns a shortest solution; it pushes chains like the engine. Each difficulty enforces a minimum optimal solution length.
+- Three calibrated difficulties: 1 box on 7×7, 2 boxes on 8×8, 3 boxes on 9×9, with 1, 2 and 4 interior pillars and a minimum of 4, 8 and 12 optimal moves. Box counts did not increase.
+- Composite conditions: subject and direction selects (`box`, `target`, `wall` with `ahead`, `left`, `right`, `behind`), a box count condition, `NOT`, and `AND`/`OR` groups.
 - A solution ruleset for every daily puzzle. The API returns it, and the UI **Solution** button loads it.
 - PostgreSQL stores each daily puzzle once. Without `DATABASE_URL`, the API keeps puzzles in memory for development.
 - An ordered ruleset: the robot applies the first matching rule on every tick.
@@ -32,12 +33,16 @@ also pushes a chain of boxes when the cell after the last box is free. If that
 cell is blocked, nothing moves. Change the order or remove a rule to see the
 robot fail. The starter ruleset fails on every generated daily puzzle: it only
 walks the edge of the open room, and a left-turn wall follower fails too. For a
-daily puzzle, click **Solution** to load its ruleset. Easy turns toward a box
-beside the lane (`box_right` or `box_left`) and pushes it; the pillar layout
-turns at a pillar (`wall_ahead`) before pushing a chain. Medium and hard add
-`box_ahead_on_target → turn_around` to move from one box column to the next,
-and the corner layout pushes one box down then pushes the next box or chain
-sideways. Daily solutions use 2 to 4 rules.
+daily puzzle, click **Solution** to load its ruleset.
+
+Generated solutions use composite conditions. Easy turns toward a box beside
+the lane (`box_right` or `box_left`) and pushes it; the pillar layout turns at a
+pillar (`wall_ahead`) before pushing a chain. Medium uses `box_ahead_on_target`
+to return to the lane, and splits its turns with `all`, `not` and
+`boxes_on_target_at_least`; its shuttle layout carries boxes in several columns.
+Hard uses a three-box shuttle and zigzag with at least two placed boxes counted,
+`all`, `any`, `not` and `boxes_on_target_at_least`. Daily solutions use 2 to 6
+rules.
 
 Not in the MVP: accounts, leaderboard, metrics, CI/CD, deployment.
 
@@ -95,9 +100,10 @@ cd frontend && npm run build
 ```
 
 The suite generates a week of puzzles for all three difficulties, checks a
-classic solution, runs each solution ruleset, and checks that both wall
-followers fail and that the week uses several solution patterns. It uses the
-in-memory store; the Docker stack covers PostgreSQL.
+classic solution with at least the minimum number of moves, runs each solution
+ruleset, checks that both wall followers fail, that medium and hard use the new
+composite conditions, and that the average optimal length grows with the
+difficulty. It uses the in-memory store; the Docker stack covers PostgreSQL.
 
 ## API
 
@@ -107,7 +113,7 @@ in-memory store; the Docker stack covers PostgreSQL.
 | GET | `/api/daily/{difficulty}` | Daily puzzle and its solution; optional `day=YYYY-MM-DD` |
 | GET | `/api/puzzle` | The fixed POC puzzle (legacy) |
 | GET | `/api/ruleset/default` | The starter ruleset |
-| GET | `/api/catalog` | Conditions and actions the UI can offer |
+| GET | `/api/catalog` | Condition subjects, directions, counts, legacy conditions, and actions |
 | POST | `/api/run` | Run a ruleset and return every frame |
 
 `POST /api/run` body:
@@ -115,15 +121,23 @@ in-memory store; the Docker stack covers PostgreSQL.
 ```json
 {
   "ruleset": {
-    "name": "Wall follower",
+    "name": "Composite",
     "version": 1,
     "rules": [
-      { "when": "wall_ahead", "then": "turn_right" },
+      {
+        "when": {
+          "all": [
+            "box_right",
+            { "not": { "boxes_on_target_at_least": 1 } }
+          ]
+        },
+        "then": "turn_right"
+      },
       { "when": "always", "then": "move" }
     ]
   },
   "day": "2026-12-15",
-  "difficulty": "easy"
+  "difficulty": "medium"
 }
 ```
 
@@ -131,10 +145,20 @@ in-memory store; the Docker stack covers PostgreSQL.
 puzzle. With `difficulty`, the API loads or generates that daily puzzle; `day`
 defaults to today in UTC. The daily response includes `solution_ruleset`.
 
-Conditions: `box_ahead`, `target_ahead`, `wall_ahead`, `box_left`,
+Atomic conditions: `box_ahead`, `target_ahead`, `wall_ahead`, `box_left`,
 `target_left`, `wall_left`, `box_right`, `target_right`, `wall_right`,
 `box_behind`, `target_behind`, `box_on_target`, `box_ahead_on_target`, `always`.
 Actions: `move`, `turn_right`, `turn_left`, `turn_around`, `wait`.
+
+A condition can also be an object:
+
+- `{ "boxes_on_target_at_least": 2 }` is true when at least two boxes are on targets.
+- `{ "not": <atom or count condition> }` inverts the condition.
+- `{ "all": [clauses] }` is true when every clause holds; `{ "any": [clauses] }` when one holds.
+- A clause is an atom, a count condition, or `{ "not": ... }`. A group holds 1 to 4 clauses; groups do not nest.
+
+The catalogue exposes `condition_subjects`, `condition_directions` and
+`condition_counts` so the UI can build a condition from separate selects.
 
 `move` pushes a box or a chain of boxes ahead when the cell after the last box is free.
 
@@ -143,13 +167,13 @@ A run ends with `won`, `stuck` (no rule matches) or `limit` (tick budget).
 ## Layout
 
 | Path | Content |
-|------|---------|
+|--------|---------|
 | `src/ruledriven_sokoban/puzzle.py` | Puzzle data, ASCII map parser, fixed POC puzzle |
-| `src/ruledriven_sokoban/generator.py` | Seeded open-room generator (three layouts), difficulty settings, solution rulesets |
+| `src/ruledriven_sokoban/generator.py` | Seeded open-room generator (five layouts), difficulty settings, solution rulesets |
 | `src/ruledriven_sokoban/solver.py` | Breadth-first solver |
 | `src/ruledriven_sokoban/daily.py` | Daily selection and the store contract |
 | `src/ruledriven_sokoban/store.py` | PostgreSQL store |
-| `src/ruledriven_sokoban/ruleset.py` | Rule model, validation, starter rules |
+| `src/ruledriven_sokoban/ruleset.py` | Rule model, composite condition validation, catalogue, starter rules |
 | `src/ruledriven_sokoban/engine.py` | Deterministic engine |
 | `src/ruledriven_sokoban/api/` | FastAPI app and built UI serving |
 | `frontend/` | React + Vite + TypeScript |
