@@ -90,8 +90,6 @@ def _column_sets(width: int, count: int) -> list[tuple[int, ...]]:
 
 
 def _left_sets(x0: int, count: int) -> list[tuple[int, ...]]:
-    if count == 0:
-        return [()]
     return [
         combo
         for combo in combinations(range(1, x0), count)
