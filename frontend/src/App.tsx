@@ -83,6 +83,9 @@ export default function App() {
       return;
     }
     setDifficulty(next);
+    if (starterRules.length > 0) {
+      setRules(starterRules);
+    }
     setLoading(true);
     setError(null);
     setResult(null);
