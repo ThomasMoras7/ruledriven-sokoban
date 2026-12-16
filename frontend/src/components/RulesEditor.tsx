@@ -9,7 +9,6 @@ type Props = {
 
 type EditorMode = "single" | "all" | "any";
 type Leaf = { subject: string; direction: string; count: number; negated: boolean };
-const MAX_CLAUSES = 4;
 
 function isCountCondition(value: LeafCondition): value is CountCondition {
   return typeof value !== "string" && "boxes_on_target_at_least" in value;
@@ -80,7 +79,7 @@ function ConditionEditor({
   const { mode, clauses } = parseCondition(condition);
 
   function updateMode(nextMode: EditorMode) {
-    if (nextMode === mode) {
+    if (nextMode === mode || (nextMode === "single" && clauses.length > 1)) {
       return;
     }
     onChange(buildCondition(nextMode, clauses.length > 0 ? clauses : ["always"]));
@@ -111,7 +110,9 @@ function ConditionEditor({
       <div className="condition-mode">
         <span>When</span>
         <select value={mode} onChange={(event) => updateMode(event.target.value as EditorMode)}>
-          <option value="single">Single</option>
+          <option value="single" disabled={clauses.length > 1}>
+            Single
+          </option>
           <option value="all">All (AND)</option>
           <option value="any">Any (OR)</option>
         </select>
@@ -121,9 +122,18 @@ function ConditionEditor({
         {clauses.map((clause, position) => {
           const leaf = parseLeaf(clause);
           const subject = catalog.condition_subjects.find((option) => option.value === leaf.subject);
+          const directionOptions = subject?.directions
+            ? catalog.condition_directions.filter((option) => subject.directions?.includes(option.value))
+            : catalog.condition_directions;
           const counts = catalog.condition_counts.includes(leaf.count)
             ? catalog.condition_counts
             : [...catalog.condition_counts, leaf.count].sort((a, b) => a - b);
+          function updateSubject(nextValue: string) {
+            const nextSubject = catalog.condition_subjects.find((option) => option.value === nextValue);
+            const nextDirections = nextSubject?.directions ?? catalog.condition_directions.map((option) => option.value);
+            const direction = nextDirections.includes(leaf.direction) ? leaf.direction : (nextDirections[0] ?? "ahead");
+            updateClause(position, { ...leaf, subject: nextValue, direction });
+          }
           return (
             <div className="clause" key={position}>
               {mode !== "single" && (
@@ -132,9 +142,7 @@ function ConditionEditor({
               <select
                 aria-label="Condition subject"
                 value={leaf.subject}
-                onChange={(event) =>
-                  updateClause(position, { ...leaf, subject: event.target.value })
-                }
+                onChange={(event) => updateSubject(event.target.value)}
               >
                 {catalog.condition_subjects.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -151,7 +159,7 @@ function ConditionEditor({
                     updateClause(position, { ...leaf, direction: event.target.value })
                   }
                 >
-                  {catalog.condition_directions.map((option) => (
+                  {directionOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
@@ -207,7 +215,7 @@ function ConditionEditor({
           type="button"
           className="add-clause"
           onClick={addClause}
-          disabled={clauses.length >= MAX_CLAUSES}
+          disabled={clauses.length >= catalog.max_condition_clauses}
         >
           + Add condition
         </button>

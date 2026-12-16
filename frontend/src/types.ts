@@ -45,6 +45,7 @@ export interface CatalogOption {
 
 export interface CatalogSubject extends CatalogOption {
   kind: "direction" | "atomic" | "count";
+  directions?: string[];
 }
 
 export interface Catalog {
@@ -52,6 +53,7 @@ export interface Catalog {
   condition_subjects: CatalogSubject[];
   condition_directions: CatalogOption[];
   condition_counts: number[];
+  max_condition_clauses: number;
   actions: CatalogOption[];
   max_rules: number;
 }
