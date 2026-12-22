@@ -122,10 +122,13 @@ function shuffle<T>(items: T[], rand: () => number): T[] {
   return copy;
 }
 
-// A wire runs along the grid from cell center to cell center with straight
-// segments and right angles. It turns into a neighbouring wall cell whenever it
-// can (walls are the preferred route) and finally leaves the board on the edge
-// its last direction points to.
+// A wire walks from cell center to cell center along the grid, then leaves the
+// board straight along its last direction. It goes straight for a few cells,
+// turns once at a cell center, and goes straight again to the edge. At both
+// choices it heads inward toward the board center about 20% of the time and
+// outward otherwise, prefers stepping into a wall cell (walls are the
+// preferred route), and never goes back. Points that stay aligned are merged,
+// so the wire is made of straight segments with right angles.
 function wirePath(
   puzzle: Puzzle,
   target: Cell,
@@ -136,28 +139,56 @@ function wirePath(
   rand: () => number,
 ): string {
   const inside = ([x, y]: Cell) => x >= 0 && y >= 0 && x < puzzle.width && y < puzzle.height;
+  const centerX = (puzzle.width - 1) / 2;
+  const centerY = (puzzle.height - 1) / 2;
   const points: Point[] = [cellCenter(target, cols, rows)];
   const visited = new Set<string>([toKey(target)]);
+  type Move = { dir: Point; cell: Cell };
+  const pick = (moves: Move[], from: Cell): Move => {
+    const inward = moves.filter(({ dir }) => dir[0] * (from[0] - centerX) + dir[1] * (from[1] - centerY) < 0);
+    const outward = moves.filter(({ dir }) => dir[0] * (from[0] - centerX) + dir[1] * (from[1] - centerY) >= 0);
+    const toInside = rand() < 0.2;
+    const mood = toInside && inward.length > 0 ? inward : outward.length > 0 ? outward : inward;
+    const walled = mood.filter(({ cell }) => walls.has(toKey(cell)));
+    const pool = walled.length > 0 ? walled : mood;
+    return pool[Math.floor(rand() * pool.length)];
+  };
+  const turnAt = 1 + Math.floor(rand() * 3);
+  const maxSteps = Math.max(6, Math.min(puzzle.width, puzzle.height) + 2);
   let dir = startDir;
   let cell = target;
-  for (let step = 0; step < puzzle.width * puzzle.height; step += 1) {
-    const next: Cell = [cell[0] + dir[0], cell[1] + dir[1]];
+  let straight = 0;
+  let turned = false;
+  for (let step = 0; step < maxSteps; step += 1) {
+    let next: Cell = [cell[0] + dir[0], cell[1] + dir[1]];
     if (!inside(next)) {
       break;
     }
-    let move = next;
-    if (!walls.has(toKey(next))) {
-      const sides = DIRECTIONS.filter(([dx, dy]) => dx !== dir[0] && dy !== dir[1])
-        .map((side): [Point, Cell] => [side, [cell[0] + side[0], cell[1] + side[1]]])
-        .filter(([, side]) => inside(side) && walls.has(toKey(side)) && !visited.has(toKey(side)));
-      if (sides.length > 0) {
-        const [sideDir, sideCell] = sides[Math.floor(rand() * sides.length)];
-        dir = sideDir;
-        move = sideCell;
+    if (!turned && straight >= turnAt) {
+      const sides: Move[] = DIRECTIONS.filter(([dx, dy]) => dx * dir[0] + dy * dir[1] === 0)
+        .map((side): Move => ({ dir: side, cell: [cell[0] + side[0], cell[1] + side[1]] }))
+        .filter(({ cell: sideCell }) => inside(sideCell) && !visited.has(toKey(sideCell)));
+      if (sides.length === 0) {
+        break;
+      }
+      const move = pick(sides, cell);
+      dir = move.dir;
+      next = move.cell;
+      turned = true;
+    } else if (!walls.has(toKey(next))) {
+      const sideWalls: Move[] = DIRECTIONS.filter(([dx, dy]) => dx * dir[0] + dy * dir[1] === 0)
+        .map((side): Move => ({ dir: side, cell: [cell[0] + side[0], cell[1] + side[1]] }))
+        .filter(({ cell: sideCell }) => inside(sideCell) && walls.has(toKey(sideCell)) && !visited.has(toKey(sideCell)));
+      if (sideWalls.length > 0) {
+        const move = pick(sideWalls, cell);
+        dir = move.dir;
+        next = move.cell;
+        turned = true;
       }
     }
-    cell = move;
+    cell = next;
     visited.add(toKey(cell));
+    straight += 1;
     points.push(cellCenter(cell, cols, rows));
   }
   const [endX, endY] = cellCenter(cell, cols, rows);
