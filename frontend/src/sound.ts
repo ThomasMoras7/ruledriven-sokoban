@@ -9,15 +9,15 @@ import winUrl from "./assets/sounds/win.ogg";
 
 export type SoundName = "bump" | "click" | "push" | "step" | "target" | "win";
 
-// Short CC0 sounds from Kenney (see assets/sounds/LICENSE.txt). Each sound is
-// preloaded once; the step sound rotates through three takes so repeated moves
-// do not sound mechanical.
+// Short CC0 sounds from Kenney and SpritePilot (see assets/sounds/LICENSE.txt).
+// Each sound is preloaded once; the step sound rotates through three takes so
+// repeated moves do not sound mechanical.
 const SOUNDS: Record<SoundName, { urls: string[]; volume: number }> = {
   bump: { urls: [bumpUrl], volume: 0.5 },
   click: { urls: [clickUrl], volume: 0.35 },
   step: { urls: [step1Url, step2Url, step3Url], volume: 0.4 },
   push: { urls: [pushUrl], volume: 0.65 },
-  target: { urls: [targetUrl], volume: 0.75 },
+  target: { urls: [targetUrl], volume: 0.55 },
   win: { urls: [winUrl], volume: 0.8 },
 };
 

@@ -152,8 +152,8 @@ export default function App() {
       return;
     }
     wonPlayedRef.current = true;
-    // Wait for the last slide (and its target chime) before the win sound.
-    scheduleSound("win", targetScheduledRef.current ? 440 : 240);
+    // Wait for the last slide, and let the 1.5s power-up sound play before the win chime.
+    scheduleSound("win", targetScheduledRef.current ? 900 : 240);
   }, [result, finished]);
 
   function currentRuleset(): Ruleset {
