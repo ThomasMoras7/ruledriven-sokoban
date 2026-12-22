@@ -25,6 +25,7 @@ export default function App() {
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [crt, setCrt] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -171,25 +172,31 @@ export default function App() {
     <div className="app">
       <header className="header">
         <h1>Ruledriven Sokoban</h1>
-        <label className="difficulty">
-          Difficulty
-          <select
-            value={difficulty}
-            onChange={(event) => void changeDifficulty(event.target.value as Difficulty)}
-            disabled={loading}
-          >
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
-          </select>
-        </label>
+        <div className="header-controls">
+          <label className="crt-toggle">
+            <input type="checkbox" checked={crt} onChange={(event) => setCrt(event.target.checked)} />
+            CRT
+          </label>
+          <label className="difficulty">
+            Difficulty
+            <select
+              value={difficulty}
+              onChange={(event) => void changeDifficulty(event.target.value as Difficulty)}
+              disabled={loading}
+            >
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+        </div>
       </header>
 
       {puzzle && catalog && !loading ? (
         <main className="layout">
           <section className="panel">
             <div className="board-wrap">
-              <Board puzzle={puzzle} frame={frame} />
+              <Board puzzle={puzzle} frame={frame} crt={crt} />
             </div>
 
             <ul className="legend">

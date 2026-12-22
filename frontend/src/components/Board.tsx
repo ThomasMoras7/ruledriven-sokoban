@@ -328,7 +328,6 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
               y={GRID_ORIGIN + GRID_LINE + y * rows.step + targetInset}
               width={targetSize}
               height={targetSize}
-              rx={targetSize * 0.06}
               fill={WIRE_COLOR}
             />
           ))}
@@ -417,9 +416,10 @@ function trackBoxes(track: BoxTrack, puzzleId: string, cells: Cell[], snap: bool
 type Props = {
   puzzle: Puzzle;
   frame: Frame | null;
+  crt: boolean;
 };
 
-export function Board({ puzzle, frame }: Props) {
+export function Board({ puzzle, frame, crt }: Props) {
   const robot = frame?.robot ?? puzzle.robot;
   const facing = frame?.facing ?? puzzle.facing;
   const boxes = frame?.boxes ?? puzzle.boxes;
@@ -471,11 +471,13 @@ export function Board({ puzzle, frame }: Props) {
         </div>
       </div>
 
-      <div className="crt crt-cartoon" aria-hidden="true">
-        <div className="crt-bands" />
-        <div className="crt-sweep crt-sweep-soft" />
-        <div className="crt-vignette" />
-      </div>
+      {crt && (
+        <div className="crt crt-cartoon" aria-hidden="true">
+          <div className="crt-bands" />
+          <div className="crt-sweep crt-sweep-soft" />
+          <div className="crt-vignette" />
+        </div>
+      )}
     </div>
   );
 }
