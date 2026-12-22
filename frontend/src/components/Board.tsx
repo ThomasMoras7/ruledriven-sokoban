@@ -451,12 +451,21 @@ export function Board({ puzzle, frame, crt }: Props) {
           const onTarget = targetKeys.has(toKey(pos));
           return (
             <div key={`box-${id}`} className="piece-slot" style={slotStyle(pos)}>
-              <img
-                className="piece box"
-                src={onTarget ? batteryLitSprite : batterySprite}
-                alt={onTarget ? "Box on target" : "Box"}
-                draggable={false}
-              />
+              <span className="box-stack">
+                <img
+                  className="piece box"
+                  src={batterySprite}
+                  alt={onTarget ? "Box on target" : "Box"}
+                  draggable={false}
+                />
+                <img
+                  className={onTarget ? "piece box box-lit lit" : "piece box box-lit"}
+                  src={batteryLitSprite}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                />
+              </span>
             </div>
           );
         })}

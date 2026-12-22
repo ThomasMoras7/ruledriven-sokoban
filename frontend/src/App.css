@@ -148,18 +148,26 @@ h2 {
 }
 
 .piece-slot {
+  --piece-slide: 240ms;
   position: absolute;
   display: grid;
   place-items: center;
   aspect-ratio: 1 / 1;
   transform: translate(-50%, -50%);
   transition:
-    left 240ms ease-out,
-    top 240ms ease-out;
+    left var(--piece-slide) ease-out,
+    top var(--piece-slide) ease-out;
 }
 
 .pieces.snap .piece-slot {
   transition: none;
+}
+
+.box-stack {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
 }
 
 .piece {
@@ -170,7 +178,39 @@ h2 {
 }
 
 .piece.box {
+  grid-area: 1 / 1;
   width: 68%;
+}
+
+.box-lit {
+  opacity: 0;
+}
+
+.box-lit.lit {
+  opacity: 1;
+  animation: box-enter 420ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--piece-slide) both;
+}
+
+.pieces.snap .box-lit {
+  animation: none;
+}
+
+@keyframes box-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+    filter: drop-shadow(0 0 0 rgba(131, 206, 202, 0));
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.14);
+    filter: drop-shadow(0 0 9px rgba(131, 206, 202, 0.85));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(131, 206, 202, 0));
+  }
 }
 
 .piece.robot {
