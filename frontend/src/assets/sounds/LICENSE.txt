@@ -1,12 +1,12 @@
-Audio assets (CC0 1.0 Universal, public domain) - Kenney (kenney.nl)
+Audio assets (CC0 1.0 Universal, public domain) - Kenney (kenney.nl) and SpritePilot (spritepilot.com)
 
 Sources:
-- Interface Sounds 1.0: https://kenney.nl/assets/interface-sounds (click, target, win)
+- Interface Sounds 1.0: https://kenney.nl/assets/interface-sounds (click, win)
 - Impact Sounds 1.0: https://kenney.nl/assets/impact-sounds (step-1..3, push, bump)
 
 File mapping:
 - click.ogg = click_001.ogg (Interface Sounds)
-- target.ogg = confirmation_001.ogg (Interface Sounds)
+- target.ogg = shield-up.ogg (SpritePilot Sound Effects Pack, Sci-Fi group; CC0 1.0, https://spritepilot.com/free-game-assets/sound-effects/scifi)
 - win.ogg = confirmation_004.ogg (Interface Sounds)
 - step-1.ogg = footstep_concrete_000.ogg (Impact Sounds)
 - step-2.ogg = footstep_concrete_001.ogg (Impact Sounds)
