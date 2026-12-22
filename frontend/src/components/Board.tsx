@@ -263,32 +263,70 @@ type BoxTrack = {
   boxes: TrackedBox[];
 };
 
-// Boxes animate between cells, so each one needs a stable key while it moves:
-// a box that stays keeps its id, a box that moved takes the id freed by its
-// previous cell.
-function trackBoxes(track: BoxTrack, puzzleId: string, cells: Cell[]): TrackedBox[] {
-  if (track.puzzleId !== puzzleId) {
+// Boxes animate between cells, so each one needs a stable key while it moves.
+// A box moves at most one orthogonal cell per tick, so each previous box is
+// paired with a current box at Manhattan distance 1 or less; when several
+// pairings are possible, the one that keeps the most boxes in place wins.
+// That makes a pushed chain slide every box by one cell, while boxes that stay
+// never swap keys. Unpaired boxes get a fresh id and pop in without a slide
+// (a reset also snaps, see `snap`).
+function trackBoxes(track: BoxTrack, puzzleId: string, cells: Cell[], snap: boolean): TrackedBox[] {
+  if (snap || track.puzzleId !== puzzleId) {
     track.puzzleId = puzzleId;
     track.nextId = 0;
-    track.boxes = [];
+    track.boxes = cells.map((pos) => ({ id: (track.nextId += 1), pos }));
+    return track.boxes;
   }
-  const currentKeys = new Set(cells.map(toKey));
-  const prevByKey = new Map(track.boxes.map((box) => [toKey(box.pos), box]));
-  const freeIds = track.boxes.filter((box) => !currentKeys.has(toKey(box.pos))).map((box) => box.id);
-  const moved: Cell[] = [];
-  const next: TrackedBox[] = [];
-  for (const cell of cells) {
-    const prev = prevByKey.get(toKey(cell));
-    if (prev) {
-      next.push({ id: prev.id, pos: cell });
-    } else {
-      moved.push(cell);
+  const prev = track.boxes;
+  const distance = (box: TrackedBox, cell: Cell) =>
+    Math.abs(box.pos[0] - cell[0]) + Math.abs(box.pos[1] - cell[1]);
+  const options = prev.map((box) =>
+    cells
+      .map((cell, cellIndex) => ({ cellIndex, gap: distance(box, cell) }))
+      .filter((option) => option.gap <= 1)
+      .sort((a, b) => a.gap - b.gap)
+      .map((option) => option.cellIndex),
+  );
+  const cellKeys = new Set(cells.map(toKey));
+  const maxStays = prev.filter((box) => cellKeys.has(toKey(box.pos))).length;
+  const picked = new Array<number>(prev.length).fill(-1);
+  const usedCells = new Array<boolean>(cells.length).fill(false);
+  let best: number[] | null = null;
+  let bestStays = -1;
+  const search = (prevIndex: number, stays: number) => {
+    if (bestStays === maxStays) {
+      return;
     }
+    if (prevIndex === prev.length) {
+      if (stays > bestStays) {
+        bestStays = stays;
+        best = picked.slice();
+      }
+      return;
+    }
+    for (const cellIndex of options[prevIndex]) {
+      if (usedCells[cellIndex]) {
+        continue;
+      }
+      usedCells[cellIndex] = true;
+      picked[prevIndex] = cellIndex;
+      search(prevIndex + 1, stays + (distance(prev[prevIndex], cells[cellIndex]) === 0 ? 1 : 0));
+      usedCells[cellIndex] = false;
+      picked[prevIndex] = -1;
+    }
+  };
+  search(0, 0);
+  const prevOfCell = new Array<number>(cells.length).fill(-1);
+  if (best) {
+    (best as number[]).forEach((cellIndex, prevIndex) => {
+      prevOfCell[cellIndex] = prevIndex;
+    });
   }
-  for (const cell of moved) {
-    const id = freeIds.length > 0 ? (freeIds.shift() as number) : (track.nextId += 1);
-    next.push({ id, pos: cell });
-  }
+  const next: TrackedBox[] = cells.map((pos, cellIndex) => {
+    const prevIndex = prevOfCell[cellIndex];
+    const id = prevIndex === -1 ? (track.nextId += 1) : prev[prevIndex].id;
+    return { id, pos };
+  });
   track.boxes = next;
   return next;
 }
@@ -309,8 +347,9 @@ export function Board({ puzzle, frame, crtMode, gridOpacity }: Props) {
   const cols = gridMetrics(puzzle.width);
   const rows = gridMetrics(puzzle.height);
 
+  const snap = frame === null;
   const boxTrack = useRef<BoxTrack>({ puzzleId: "", nextId: 0, boxes: [] });
-  const trackedBoxes = trackBoxes(boxTrack.current, puzzle.id, boxes);
+  const trackedBoxes = trackBoxes(boxTrack.current, puzzle.id, boxes, snap);
 
   const tilePercent = (cols.tile / VIEW_SIZE) * 100;
   const slotStyle = (cell: Cell): CSSProperties => {
@@ -330,7 +369,7 @@ export function Board({ puzzle, frame, crtMode, gridOpacity }: Props) {
     <div className="screen" style={screenStyle}>
       <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} />
 
-      <div className="pieces" key={puzzle.id}>
+      <div className={snap ? "pieces snap" : "pieces"} key={puzzle.id}>
         {trackedBoxes.map(({ id, pos }) => {
           const onTarget = targetKeys.has(toKey(pos));
           return (

@@ -136,6 +136,10 @@ h2 {
     top 240ms ease-out;
 }
 
+.pieces.snap .piece-slot {
+  transition: none;
+}
+
 .piece {
   display: block;
   height: auto;
