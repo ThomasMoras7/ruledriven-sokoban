@@ -23,7 +23,6 @@ const VIEW_OFFSET = VIEW_SIZE * VIEW_MARGIN;
 const GRID_ORIGIN = 0;
 const GRID_SIZE = 640;
 const GRID_LINE = 4.6;
-const TARGET_SCALE = 0.94;
 const GRID_COLOR = "#83ceca";
 const RELIEF_BG = "#003f48";
 const RELIEF_LINE = "#007578";
@@ -266,8 +265,6 @@ type ArtProps = {
 };
 
 function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
-  const targetSize = cols.tile * TARGET_SCALE;
-  const targetInset = (cols.tile - targetSize) / 2;
   const walls = wallShapes(puzzle.walls, cols, rows);
   const wires = wirePaths(puzzle, boxes, cols, rows);
   const viewTransform = `translate(${VIEW_OFFSET} ${VIEW_OFFSET}) scale(${VIEW_SCALE})`;
@@ -324,10 +321,10 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
           {puzzle.targets.map(([x, y]) => (
             <rect
               key={`target-${x},${y}`}
-              x={GRID_ORIGIN + GRID_LINE + x * cols.step + targetInset}
-              y={GRID_ORIGIN + GRID_LINE + y * rows.step + targetInset}
-              width={targetSize}
-              height={targetSize}
+              x={GRID_ORIGIN + GRID_LINE + x * cols.step}
+              y={GRID_ORIGIN + GRID_LINE + y * rows.step}
+              width={cols.tile}
+              height={rows.tile}
               fill={WIRE_COLOR}
             />
           ))}
