@@ -219,20 +219,24 @@ h2 {
 @keyframes glow-pulse {
   0%,
   100% {
-    filter: drop-shadow(0 0 0 rgba(133, 135, 19, 0));
+    stroke: #858713;
+    filter: drop-shadow(0 0 0 rgba(166, 180, 10, 0));
   }
   50% {
-    filter: drop-shadow(0 0 5px rgba(133, 135, 19, 0.75));
+    stroke: #a6b40a;
+    filter: drop-shadow(0 0 5px rgba(166, 180, 10, 0.75));
   }
 }
 
 @keyframes target-pulse {
   0%,
   100% {
-    filter: drop-shadow(0 0 0 rgba(133, 135, 19, 0));
+    fill: #858713;
+    filter: drop-shadow(0 0 0 rgba(166, 180, 10, 0));
   }
   50% {
-    filter: drop-shadow(0 0 7px rgba(133, 135, 19, 0.85));
+    fill: #a6b40a;
+    filter: drop-shadow(0 0 7px rgba(166, 180, 10, 0.85));
   }
 }
 
