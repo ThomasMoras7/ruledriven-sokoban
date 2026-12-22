@@ -194,15 +194,57 @@ h2 {
   animation: wire-run-pulse 1.2s linear infinite;
 }
 
+.wire-flux .wire-flow {
+  stroke-dasharray: 8 8;
+  animation: wire-run-flux 0.4s linear infinite;
+}
+
+.wire-spark .wire-flow {
+  stroke-dasharray: 52 148;
+  animation: wire-run-spark 1.8s linear infinite;
+}
+
 @keyframes wire-run-pulse {
   to {
     stroke-dashoffset: -100;
   }
 }
 
+@keyframes wire-run-flux {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes wire-run-spark {
+  to {
+    stroke-dashoffset: -200;
+  }
+}
+
 .crt > * {
   position: absolute;
   inset: 0;
+}
+
+.crt-bands {
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(3, 14, 17, 0.2) 0 11px,
+    rgba(3, 14, 17, 0) 11px 24px
+  );
+  animation: crt-band-drift 3.6s linear infinite;
+}
+
+.crt-sweep-soft {
+  animation-duration: 9s;
+  opacity: 0.6;
+}
+
+@keyframes crt-band-drift {
+  to {
+    background-position-y: 24px;
+  }
 }
 
 .crt-scanlines {
@@ -545,6 +587,36 @@ select {
   color: var(--muted);
   font-size: 13px;
   font-style: italic;
+}
+
+.dev-panel {
+  grid-column: 1 / -1;
+}
+
+.dev-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin-top: 12px;
+}
+
+.dev-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dev-field select {
+  width: auto;
+  min-width: 110px;
+}
+
+.dev-field input[type="range"] {
+  width: 140px;
+  accent-color: var(--accent);
 }
 
 .status-line {

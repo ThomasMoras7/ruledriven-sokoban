@@ -5,6 +5,9 @@ import boxLitSprite from "../assets/box-lit.png";
 import robotSprite from "../assets/robot.png";
 import type { Cell, Facing, Frame, Puzzle } from "../types";
 
+export type CrtMode = "cartoon" | "realistic" | "off";
+export type WireStyle = "pulse" | "flux" | "spark";
+
 // Side facings keep the robot upright: east looks right, west is the mirrored
 // sprite. North and south rotate the original right-facing sprite.
 const SPRITE_TRANSFORM: Record<Facing, string> = {
@@ -119,9 +122,10 @@ type ArtProps = {
   boxes: Set<string>;
   cols: Grid;
   rows: Grid;
+  wireStyle: WireStyle;
 };
 
-function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
+function ScreenArt({ puzzle, boxes, cols, rows, wireStyle }: ArtProps) {
   const targetSize = cols.tile * TARGET_SCALE;
   const targetInset = (cols.tile - targetSize) / 2;
   const walls = wallShapes(puzzle.walls, cols, rows);
@@ -193,7 +197,7 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
       <path className="wall-outline" d={walls.outline} fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="square" />
 
       {wires.length > 0 && (
-        <g className="wires wire-pulse" fill="none">
+        <g className={`wires wire-${wireStyle}`} fill="none">
           {wires.map((d, index) => (
             <g key={index}>
               <path className="wire-base" d={d} />
@@ -225,9 +229,12 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
 type Props = {
   puzzle: Puzzle;
   frame: Frame | null;
+  crtMode: CrtMode;
+  wireStyle: WireStyle;
+  gridOpacity: number;
 };
 
-export function Board({ puzzle, frame }: Props) {
+export function Board({ puzzle, frame, crtMode, wireStyle, gridOpacity }: Props) {
   const robot = frame?.robot ?? puzzle.robot;
   const facing = frame?.facing ?? puzzle.facing;
   const robotKey = toKey(robot);
@@ -275,20 +282,30 @@ export function Board({ puzzle, frame }: Props) {
     "--grid-size": `${(GRID_SIZE / VIEW_SIZE) * 100}%`,
     "--grid-pad": `${(GRID_LINE / VIEW_SIZE) * 100}%`,
     "--grid-gap": `${(GRID_LINE / GRID_CONTENT) * 100}%`,
+    "--grid-opacity": gridOpacity,
   } as CSSProperties;
 
   return (
     <div className="screen" style={screenStyle}>
-      <ScreenArt puzzle={puzzle} boxes={boxes} cols={cols} rows={rows} />
+      <ScreenArt puzzle={puzzle} boxes={boxes} cols={cols} rows={rows} wireStyle={wireStyle} />
 
       <div className="board">{cells}</div>
 
-      <div className="crt crt-realistic" aria-hidden="true">
-        <div className="crt-scanlines" />
-        <div className="crt-sweep" />
-        <div className="crt-flicker" />
-        <div className="crt-vignette" />
-      </div>
+      {crtMode === "realistic" && (
+        <div className="crt crt-realistic" aria-hidden="true">
+          <div className="crt-scanlines" />
+          <div className="crt-sweep" />
+          <div className="crt-flicker" />
+          <div className="crt-vignette" />
+        </div>
+      )}
+      {crtMode === "cartoon" && (
+        <div className="crt crt-cartoon" aria-hidden="true">
+          <div className="crt-bands" />
+          <div className="crt-sweep crt-sweep-soft" />
+          <div className="crt-vignette" />
+        </div>
+      )}
     </div>
   );
 }

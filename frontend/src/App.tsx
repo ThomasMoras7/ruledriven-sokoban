@@ -4,7 +4,7 @@ import "./App.css";
 import boxSprite from "./assets/box.png";
 import robotSprite from "./assets/robot.png";
 import { fetchCatalog, fetchDailyPuzzle, fetchStarterRuleset, runRuleset } from "./api";
-import { Board } from "./components/Board";
+import { Board, type CrtMode, type WireStyle } from "./components/Board";
 import { RulesEditor } from "./components/RulesEditor";
 import type { Catalog, DailyPuzzle, Difficulty, Rule, Ruleset, RunResult } from "./types";
 
@@ -25,6 +25,9 @@ export default function App() {
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [crtMode, setCrtMode] = useState<CrtMode>("cartoon");
+  const [wireStyle, setWireStyle] = useState<WireStyle>("pulse");
+  const [gridOpacity, setGridOpacity] = useState(0.3);
 
   useEffect(() => {
     let cancelled = false;
@@ -189,7 +192,7 @@ export default function App() {
         <main className="layout">
           <section className="panel">
             <div className="board-wrap">
-              <Board puzzle={puzzle} frame={frame} />
+              <Board puzzle={puzzle} frame={frame} crtMode={crtMode} wireStyle={wireStyle} gridOpacity={gridOpacity} />
             </div>
 
             <ul className="legend">
@@ -251,6 +254,39 @@ export default function App() {
               activeIndex={frame?.rule_index ?? null}
               onChange={changeRules}
             />
+          </section>
+
+          <section className="panel dev-panel">
+            <h2>Dev</h2>
+            <div className="dev-controls">
+              <label className="dev-field">
+                CRT
+                <select value={crtMode} onChange={(event) => setCrtMode(event.target.value as CrtMode)}>
+                  <option value="cartoon">Cartoon</option>
+                  <option value="realistic">Realistic</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <label className="dev-field">
+                Wire
+                <select value={wireStyle} onChange={(event) => setWireStyle(event.target.value as WireStyle)}>
+                  <option value="pulse">Pulse</option>
+                  <option value="flux">Flux</option>
+                  <option value="spark">Spark</option>
+                </select>
+              </label>
+              <label className="dev-field">
+                Grid opacity
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={gridOpacity}
+                  onChange={(event) => setGridOpacity(Number(event.target.value))}
+                />
+              </label>
+            </div>
           </section>
         </main>
       ) : (
