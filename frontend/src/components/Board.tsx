@@ -296,6 +296,20 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
           ))}
         </g>
 
+        <g>
+          {puzzle.targets.map(([x, y]) => (
+            <rect
+              key={`target-${x},${y}`}
+              className={boxes.has(`${x},${y}`) ? "target-lit" : undefined}
+              x={GRID_ORIGIN + GRID_LINE + x * cols.step}
+              y={GRID_ORIGIN + GRID_LINE + y * rows.step}
+              width={cols.tile}
+              height={rows.tile}
+              fill={WIRE_COLOR}
+            />
+          ))}
+        </g>
+
         <g className="wall-fill">
           {walls.fills.map((rect, index) => (
             <rect key={`wall-${index}`} x={rect.x} y={rect.y} width={rect.width} height={rect.height} />
@@ -318,19 +332,6 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
           </g>
         )}
 
-        <g>
-          {puzzle.targets.map(([x, y]) => (
-            <rect
-              key={`target-${x},${y}`}
-              className={boxes.has(`${x},${y}`) ? "target-lit" : undefined}
-              x={GRID_ORIGIN + GRID_LINE + x * cols.step}
-              y={GRID_ORIGIN + GRID_LINE + y * rows.step}
-              width={cols.tile}
-              height={rows.tile}
-              fill={WIRE_COLOR}
-            />
-          ))}
-        </g>
       </g>
     </svg>
   );
