@@ -156,7 +156,7 @@ h2 {
 }
 
 .piece.box {
-  width: 92%;
+  width: 68%;
 }
 
 .piece.robot {
@@ -171,6 +171,33 @@ h2 {
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
+}
+
+.grid-lines {
+  opacity: var(--grid-opacity, 0.3);
+}
+
+.wires .wire-base {
+  stroke: rgba(131, 206, 202, 0.32);
+  stroke-width: 6;
+}
+
+.wires .wire-flow {
+  stroke: #d6fbf7;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px rgba(147, 217, 212, 0.9));
+}
+
+.wire-pulse .wire-flow {
+  stroke-dasharray: 26 74;
+  animation: wire-run-pulse 1.2s linear infinite;
+}
+
+@keyframes wire-run-pulse {
+  to {
+    stroke-dashoffset: -100;
+  }
 }
 
 .crt > * {
