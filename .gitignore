@@ -10,6 +10,9 @@ docs/feedback*.md
 # Local review captures (not shared)
 docs/validation-*.png
 
+# Local technical presentation (not shared)
+docs/presentation-technique.html
+
 # Freebuff Desktop workspace data
 .freebuff/
 
