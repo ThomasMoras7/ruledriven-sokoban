@@ -1,11 +1,8 @@
 import { useRef, type CSSProperties } from "react";
 
-import boxSprite from "../assets/box.png";
-import boxLitSprite from "../assets/box-lit.png";
+import batterySprite from "../assets/battery.png";
 import robotSprite from "../assets/robot.png";
 import type { Cell, Facing, Frame, Puzzle } from "../types";
-
-export type CrtMode = "cartoon" | "realistic" | "off";
 
 // Side facings keep the robot upright: east looks right, west is the mirrored
 // sprite. North and south rotate the original right-facing sprite.
@@ -16,10 +13,13 @@ const SPRITE_TRANSFORM: Record<Facing, string> = {
   N: "rotate(-90deg)",
 };
 
-// Screen art is drawn in a 640x640 viewBox. The plateau fills the whole square
-// screen, so the grid lives from 0 to VIEW_SIZE and the HTML pieces use the
-// same percentages as the SVG art.
+// Screen art is drawn in a 640x640 viewBox. The plateau fills 96% of the
+// screen, leaving a 2% safety margin on each side, so the grid lives from 0 to
+// VIEW_SIZE and the HTML pieces use the same percentages as the SVG art.
 const VIEW_SIZE = 640;
+const VIEW_MARGIN = 0.02;
+const VIEW_SCALE = 1 - VIEW_MARGIN * 2;
+const VIEW_OFFSET = VIEW_SIZE * VIEW_MARGIN;
 const GRID_ORIGIN = 0;
 const GRID_SIZE = 640;
 const GRID_LINE = 4.6;
@@ -29,6 +29,7 @@ const RELIEF_BG = "#003f48";
 const RELIEF_LINE = "#007578";
 const WIRE_COLOR = "#858713";
 const WIRE_WIDTH = 7;
+const WALL_OUTLINE = 8;
 
 // Relief tracing of assets/relief.png (425x412): seven separate curves with a
 // single uniform stroke each, projected over the 640x640 screen without
@@ -52,7 +53,7 @@ function gridMetrics(count: number) {
   const tile = (GRID_SIZE - (count + 1) * GRID_LINE) / count;
   const step = tile + GRID_LINE;
   const lines = Array.from({ length: count + 1 }, (_, index) => GRID_ORIGIN + index * step);
-  return { tile, step, lines };
+  return { count, tile, step, lines };
 }
 
 type Grid = ReturnType<typeof gridMetrics>;
@@ -103,76 +104,124 @@ function seededRandom(seed: number) {
   };
 }
 
-function catmullRomPath(points: [number, number][]): string {
-  const pts = [points[0], ...points, points[points.length - 1]];
-  const fmt = (value: number) => value.toFixed(1);
-  let d = `M ${fmt(points[0][0])} ${fmt(points[0][1])}`;
-  for (let i = 1; i < pts.length - 2; i += 1) {
-    const p0 = pts[i - 1];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[i + 2];
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    d += ` C ${fmt(c1x)} ${fmt(c1y)} ${fmt(c2x)} ${fmt(c2y)} ${fmt(p2[0])} ${fmt(p2[1])}`;
+type Point = [number, number];
+
+const DIRECTIONS: Point[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+];
+
+function shuffle<T>(items: T[], rand: () => number): T[] {
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return d;
+  return copy;
 }
 
-// Energy wires leave a powered target as two (sometimes three) winding curves
-// toward the screen edges. The seed only depends on the target cell, so a wire
-// keeps the same shape and only plays its draw-in once when it mounts.
-function wirePaths(targets: Cell[], boxes: Set<string>, cols: Grid, rows: Grid): { key: string; d: string }[] {
+// A wire runs along the grid from cell center to cell center with straight
+// segments and right angles. It turns into a neighbouring wall cell whenever it
+// can (walls are the preferred route) and finally leaves the board on the edge
+// its last direction points to.
+function wirePath(
+  puzzle: Puzzle,
+  target: Cell,
+  startDir: Point,
+  walls: Set<string>,
+  cols: Grid,
+  rows: Grid,
+  rand: () => number,
+): string {
+  const inside = ([x, y]: Cell) => x >= 0 && y >= 0 && x < puzzle.width && y < puzzle.height;
+  const points: Point[] = [cellCenter(target, cols, rows)];
+  const visited = new Set<string>([toKey(target)]);
+  let dir = startDir;
+  let cell = target;
+  for (let step = 0; step < puzzle.width * puzzle.height; step += 1) {
+    const next: Cell = [cell[0] + dir[0], cell[1] + dir[1]];
+    if (!inside(next)) {
+      break;
+    }
+    let move = next;
+    if (!walls.has(toKey(next))) {
+      const sides = DIRECTIONS.filter(([dx, dy]) => dx !== dir[0] && dy !== dir[1])
+        .map((side): [Point, Cell] => [side, [cell[0] + side[0], cell[1] + side[1]]])
+        .filter(([, side]) => inside(side) && walls.has(toKey(side)) && !visited.has(toKey(side)));
+      if (sides.length > 0) {
+        const [sideDir, sideCell] = sides[Math.floor(rand() * sides.length)];
+        dir = sideDir;
+        move = sideCell;
+      }
+    }
+    cell = move;
+    visited.add(toKey(cell));
+    points.push(cellCenter(cell, cols, rows));
+  }
+  const [endX, endY] = cellCenter(cell, cols, rows);
+  if (dir[0] > 0) {
+    points.push([VIEW_SIZE, endY]);
+  } else if (dir[0] < 0) {
+    points.push([0, endY]);
+  } else if (dir[1] > 0) {
+    points.push([endX, VIEW_SIZE]);
+  } else {
+    points.push([endX, 0]);
+  }
+  const corners: Point[] = [points[0]];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = corners[corners.length - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cross) > 1e-6) {
+      corners.push(b);
+    }
+  }
+  corners.push(points[points.length - 1]);
+  return corners
+    .map(([x, y], index) => `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join(" ");
+}
+
+// Energy wires leave a powered target as two (sometimes three) angular routes
+// toward the board edges. 20% of them head inward, the rest outward. The seed
+// only depends on the target cell, so a wire keeps the same shape and only
+// plays its draw-in once when it mounts.
+function wirePaths(puzzle: Puzzle, boxes: Set<string>, cols: Grid, rows: Grid): { key: string; d: string }[] {
   const wires: { key: string; d: string }[] = [];
-  for (const target of targets) {
+  const walls = new Set(puzzle.walls.map(toKey));
+  const centerX = (puzzle.width - 1) / 2;
+  const centerY = (puzzle.height - 1) / 2;
+  for (const target of puzzle.targets) {
     const key = toKey(target);
     if (!boxes.has(key)) {
       continue;
     }
-    const [cx, cy] = cellCenter(target, cols, rows);
     const rand = seededRandom(((target[0] + 1) * 374761393 + (target[1] + 1) * 668265263) >>> 0);
     const count = rand() < 0.35 ? 3 : 2;
-    const edges = [0, 1, 2, 3];
-    for (let i = edges.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(rand() * (i + 1));
-      [edges[i], edges[j]] = [edges[j], edges[i]];
-    }
+    const away = (dir: Point) => dir[0] * (target[0] - centerX) + dir[1] * (target[1] - centerY);
+    const outward = shuffle(
+      DIRECTIONS.filter((dir) => away(dir) >= 0),
+      rand,
+    );
+    const inward = shuffle(
+      DIRECTIONS.filter((dir) => away(dir) < 0),
+      rand,
+    );
+    const picked = new Set<Point>();
     for (let route = 0; route < count; route += 1) {
-      const edge = edges[route];
-      const along = 20 + rand() * (VIEW_SIZE - 40);
-      let ex: number;
-      let ey: number;
-      if (edge === 0) {
-        ex = 0;
-        ey = along;
-      } else if (edge === 1) {
-        ex = VIEW_SIZE;
-        ey = along;
-      } else if (edge === 2) {
-        ex = along;
-        ey = 0;
-      } else {
-        ex = along;
-        ey = VIEW_SIZE;
-      }
-      const dx = ex - cx;
-      const dy = ey - cy;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
-      const points: [number, number][] = [[cx, cy]];
-      for (let k = 1; k <= 3; k += 1) {
-        const t = k / 4;
-        const offset = (k % 2 === 1 ? 1 : -1) * (26 + rand() * 38);
-        points.push([
-          Math.min(VIEW_SIZE - 8, Math.max(8, cx + dx * t + nx * offset)),
-          Math.min(VIEW_SIZE - 8, Math.max(8, cy + dy * t + ny * offset)),
-        ]);
-      }
-      points.push([ex, ey]);
-      wires.push({ key: `${key}-${route}`, d: catmullRomPath(points) });
+      const toInside = inward.length > 0 && rand() < 0.2;
+      const primary = toInside ? inward : outward.length > 0 ? outward : inward;
+      const secondary = toInside ? outward : inward;
+      const pool = primary.some((dir) => !picked.has(dir)) ? primary : secondary.length > 0 ? secondary : primary;
+      const fresh = pool.filter((dir) => !picked.has(dir));
+      const candidates = fresh.length > 0 ? fresh : pool;
+      const dir = candidates[Math.floor(rand() * candidates.length)];
+      picked.add(dir);
+      wires.push({ key: `${key}-${route}`, d: wirePath(puzzle, target, dir, walls, cols, rows, rand) });
     }
   }
   return wires;
@@ -189,7 +238,8 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
   const targetSize = cols.tile * TARGET_SCALE;
   const targetInset = (cols.tile - targetSize) / 2;
   const walls = wallShapes(puzzle.walls, cols, rows);
-  const wires = wirePaths(puzzle.targets, boxes, cols, rows);
+  const wires = wirePaths(puzzle, boxes, cols, rows);
+  const viewTransform = `translate(${VIEW_OFFSET} ${VIEW_OFFSET}) scale(${VIEW_SCALE})`;
 
   return (
     <svg
@@ -199,57 +249,59 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <pattern id="crt-target" width="16" height="24" patternUnits="userSpaceOnUse">
-          <rect width="16" height="24" fill="#76851e" />
-          <rect y="12" width="16" height="12" fill="#858713" />
-        </pattern>
-      </defs>
-
       <rect width={VIEW_SIZE} height={VIEW_SIZE} fill={RELIEF_BG} />
 
-      <g transform={RELIEF_TRANSFORM} fill="none" stroke={RELIEF_LINE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-        {RELIEF.map((d, index) => (
-          <path key={index} d={d} />
-        ))}
-      </g>
-
-      <g className="grid-lines" fill={GRID_COLOR}>
-        {cols.lines.map((x, index) => (
-          <rect key={`col-${index}`} x={x} y={GRID_ORIGIN} width={GRID_LINE} height={GRID_SIZE} />
-        ))}
-        {rows.lines.map((y, index) => (
-          <rect key={`row-${index}`} x={GRID_ORIGIN} y={y} width={GRID_SIZE} height={GRID_LINE} />
-        ))}
-      </g>
-
-      <g className="wall-fill">
-        {walls.fills.map((rect, index) => (
-          <rect key={`wall-${index}`} x={rect.x} y={rect.y} width={rect.width} height={rect.height} />
-        ))}
-      </g>
-      <path className="wall-outline" d={walls.outline} fill="none" stroke={GRID_COLOR} strokeWidth="5" strokeLinecap="square" />
-
-      {wires.length > 0 && (
-        <g className="wires" fill="none" stroke={WIRE_COLOR} strokeWidth={WIRE_WIDTH} strokeLinecap="round">
-          {wires.map(({ key, d }) => (
-            <path key={key} className="wire" pathLength={1} d={d} />
+      <g transform={viewTransform}>
+        <g transform={RELIEF_TRANSFORM} fill="none" stroke={RELIEF_LINE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          {RELIEF.map((d, index) => (
+            <path key={index} d={d} />
           ))}
         </g>
-      )}
 
-      <g>
-        {puzzle.targets.map(([x, y]) => (
-          <rect
-            key={`target-${x},${y}`}
-            x={GRID_ORIGIN + GRID_LINE + x * cols.step + targetInset}
-            y={GRID_ORIGIN + GRID_LINE + y * rows.step + targetInset}
-            width={targetSize}
-            height={targetSize}
-            rx={targetSize * 0.06}
-            fill="url(#crt-target)"
-          />
-        ))}
+        <g className="grid-lines" fill={GRID_COLOR}>
+          {cols.lines.map((x, index) => (
+            <rect key={`col-${index}`} x={x} y={GRID_ORIGIN} width={GRID_LINE} height={GRID_SIZE} />
+          ))}
+          {rows.lines.map((y, index) => (
+            <rect key={`row-${index}`} x={GRID_ORIGIN} y={y} width={GRID_SIZE} height={GRID_LINE} />
+          ))}
+        </g>
+
+        <g className="wall-fill">
+          {walls.fills.map((rect, index) => (
+            <rect key={`wall-${index}`} x={rect.x} y={rect.y} width={rect.width} height={rect.height} />
+          ))}
+        </g>
+        <path
+          className="wall-outline"
+          d={walls.outline}
+          fill="none"
+          stroke={GRID_COLOR}
+          strokeWidth={WALL_OUTLINE}
+          strokeLinecap="square"
+        />
+
+        {wires.length > 0 && (
+          <g className="wires" fill="none" stroke={WIRE_COLOR} strokeWidth={WIRE_WIDTH} strokeLinecap="butt" strokeLinejoin="miter">
+            {wires.map(({ key, d }) => (
+              <path key={key} className="wire" pathLength={1} d={d} />
+            ))}
+          </g>
+        )}
+
+        <g>
+          {puzzle.targets.map(([x, y]) => (
+            <rect
+              key={`target-${x},${y}`}
+              x={GRID_ORIGIN + GRID_LINE + x * cols.step + targetInset}
+              y={GRID_ORIGIN + GRID_LINE + y * rows.step + targetInset}
+              width={targetSize}
+              height={targetSize}
+              rx={targetSize * 0.06}
+              fill={WIRE_COLOR}
+            />
+          ))}
+        </g>
       </g>
     </svg>
   );
@@ -334,11 +386,9 @@ function trackBoxes(track: BoxTrack, puzzleId: string, cells: Cell[], snap: bool
 type Props = {
   puzzle: Puzzle;
   frame: Frame | null;
-  crtMode: CrtMode;
-  gridOpacity: number;
 };
 
-export function Board({ puzzle, frame, crtMode, gridOpacity }: Props) {
+export function Board({ puzzle, frame }: Props) {
   const robot = frame?.robot ?? puzzle.robot;
   const facing = frame?.facing ?? puzzle.facing;
   const boxes = frame?.boxes ?? puzzle.boxes;
@@ -361,12 +411,8 @@ export function Board({ puzzle, frame, crtMode, gridOpacity }: Props) {
     };
   };
 
-  const screenStyle = {
-    "--grid-opacity": gridOpacity,
-  } as CSSProperties;
-
   return (
-    <div className="screen" style={screenStyle}>
+    <div className="screen">
       <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} />
 
       <div className={snap ? "pieces snap" : "pieces"} key={puzzle.id}>
@@ -375,8 +421,8 @@ export function Board({ puzzle, frame, crtMode, gridOpacity }: Props) {
           return (
             <div key={`box-${id}`} className="piece-slot" style={slotStyle(pos)}>
               <img
-                className={onTarget ? "piece box on-target" : "piece box"}
-                src={onTarget ? boxLitSprite : boxSprite}
+                className="piece box"
+                src={batterySprite}
                 alt={onTarget ? "Box on target" : "Box"}
                 draggable={false}
               />
@@ -394,21 +440,11 @@ export function Board({ puzzle, frame, crtMode, gridOpacity }: Props) {
         </div>
       </div>
 
-      {crtMode === "realistic" && (
-        <div className="crt crt-realistic" aria-hidden="true">
-          <div className="crt-scanlines" />
-          <div className="crt-sweep" />
-          <div className="crt-flicker" />
-          <div className="crt-vignette" />
-        </div>
-      )}
-      {crtMode === "cartoon" && (
-        <div className="crt crt-cartoon" aria-hidden="true">
-          <div className="crt-bands" />
-          <div className="crt-sweep crt-sweep-soft" />
-          <div className="crt-vignette" />
-        </div>
-      )}
+      <div className="crt crt-cartoon" aria-hidden="true">
+        <div className="crt-bands" />
+        <div className="crt-sweep crt-sweep-soft" />
+        <div className="crt-vignette" />
+      </div>
     </div>
   );
 }
