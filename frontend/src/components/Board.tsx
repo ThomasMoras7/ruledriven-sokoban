@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties } from "react";
 
 import batterySprite from "../assets/battery.png";
+import batteryLitSprite from "../assets/battery-lit.png";
 import robotSprite from "../assets/robot.png";
 import type { Cell, Facing, Frame, Puzzle } from "../types";
 
@@ -321,6 +322,7 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
           {puzzle.targets.map(([x, y]) => (
             <rect
               key={`target-${x},${y}`}
+              className={boxes.has(`${x},${y}`) ? "target-lit" : undefined}
               x={GRID_ORIGIN + GRID_LINE + x * cols.step}
               y={GRID_ORIGIN + GRID_LINE + y * rows.step}
               width={cols.tile}
@@ -450,7 +452,7 @@ export function Board({ puzzle, frame, crt }: Props) {
             <div key={`box-${id}`} className="piece-slot" style={slotStyle(pos)}>
               <img
                 className="piece box"
-                src={batterySprite}
+                src={onTarget ? batteryLitSprite : batterySprite}
                 alt={onTarget ? "Box on target" : "Box"}
                 draggable={false}
               />
