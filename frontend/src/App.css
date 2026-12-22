@@ -177,6 +177,16 @@ h2 {
   opacity: var(--grid-opacity, 0.3);
 }
 
+.grid-lines {
+  opacity: var(--grid-opacity, 0.3);
+}
+
+.wall-fill {
+  fill: #00727b;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+}
+
 .wires .wire-base {
   stroke: rgba(131, 206, 202, 0.32);
   stroke-width: 6;
