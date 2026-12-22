@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 
 import boxSprite from "../assets/box.png";
 import boxLitSprite from "../assets/box-lit.png";
@@ -18,15 +18,14 @@ const SPRITE_TRANSFORM: Record<Facing, string> = {
 };
 
 // Screen art is drawn in a 640x640 viewBox. The plateau fills the whole square
-// screen, so the grid lives from 0 to VIEW_SIZE and the HTML cells use the
-// same proportions as the SVG art.
+// screen, so the grid lives from 0 to VIEW_SIZE and the HTML pieces use the
+// same percentages as the SVG art.
 const VIEW_SIZE = 640;
 const GRID_ORIGIN = 0;
 const GRID_SIZE = 640;
 const GRID_LINE = 4.6;
 const TARGET_SCALE = 0.94;
 const SCREEN_INSET = 28;
-const GRID_CONTENT = GRID_SIZE - 2 * GRID_LINE;
 const GRID_COLOR = "#83ceca";
 const RELIEF_BG = "#003f48";
 const RELIEF_LINE = "#007578";
@@ -57,6 +56,13 @@ function gridMetrics(count: number) {
 }
 
 type Grid = ReturnType<typeof gridMetrics>;
+
+function cellCenter([x, y]: Cell, cols: Grid, rows: Grid): [number, number] {
+  return [
+    GRID_ORIGIN + GRID_LINE + x * cols.step + cols.tile / 2,
+    GRID_ORIGIN + GRID_LINE + y * rows.step + rows.tile / 2,
+  ];
+}
 
 function wallShapes(walls: Cell[], cols: Grid, rows: Grid) {
   const keys = new Set(walls.map(toKey));
@@ -188,6 +194,44 @@ function ScreenArt({ puzzle, boxes, cols, rows, wireStyle }: ArtProps) {
   );
 }
 
+type TrackedBox = { id: number; pos: Cell };
+
+type BoxTrack = {
+  puzzleId: string;
+  nextId: number;
+  boxes: TrackedBox[];
+};
+
+// Boxes animate between cells, so each one needs a stable key while it moves:
+// a box that stays keeps its id, a box that moved takes the id freed by its
+// previous cell.
+function trackBoxes(track: BoxTrack, puzzleId: string, cells: Cell[]): TrackedBox[] {
+  if (track.puzzleId !== puzzleId) {
+    track.puzzleId = puzzleId;
+    track.nextId = 0;
+    track.boxes = [];
+  }
+  const currentKeys = new Set(cells.map(toKey));
+  const prevByKey = new Map(track.boxes.map((box) => [toKey(box.pos), box]));
+  const freeIds = track.boxes.filter((box) => !currentKeys.has(toKey(box.pos))).map((box) => box.id);
+  const moved: Cell[] = [];
+  const next: TrackedBox[] = [];
+  for (const cell of cells) {
+    const prev = prevByKey.get(toKey(cell));
+    if (prev) {
+      next.push({ id: prev.id, pos: cell });
+    } else {
+      moved.push(cell);
+    }
+  }
+  for (const cell of moved) {
+    const id = freeIds.length > 0 ? (freeIds.shift() as number) : (track.nextId += 1);
+    next.push({ id, pos: cell });
+  }
+  track.boxes = next;
+  return next;
+}
+
 type Props = {
   puzzle: Puzzle;
   frame: Frame | null;
@@ -199,59 +243,57 @@ type Props = {
 export function Board({ puzzle, frame, crtMode, wireStyle, gridOpacity }: Props) {
   const robot = frame?.robot ?? puzzle.robot;
   const facing = frame?.facing ?? puzzle.facing;
-  const robotKey = toKey(robot);
-  const walls = new Set(puzzle.walls.map(toKey));
+  const boxes = frame?.boxes ?? puzzle.boxes;
+  const boxSet = new Set(boxes.map(toKey));
   const targetKeys = new Set(puzzle.targets.map(toKey));
-  const boxes = new Set((frame?.boxes ?? puzzle.boxes).map(toKey));
   const cols = gridMetrics(puzzle.width);
   const rows = gridMetrics(puzzle.height);
 
-  const cells = [];
-  for (let y = 0; y < puzzle.height; y += 1) {
-    for (let x = 0; x < puzzle.width; x += 1) {
-      const key = `${x},${y}`;
-      const isWall = walls.has(key);
-      const onTarget = !isWall && targetKeys.has(key);
-      const hasBox = !isWall && boxes.has(key);
-      cells.push(
-        <div key={key} className={isWall ? "cell wall" : "cell floor"}>
-          {hasBox && (
-            <img
-              className={onTarget ? "piece box on-target" : "piece box"}
-              src={onTarget ? boxLitSprite : boxSprite}
-              alt={onTarget ? "Box on target" : "Box"}
-              draggable={false}
-            />
-          )}
-          {key === robotKey && (
-            <img
-              className="piece robot"
-              src={robotSprite}
-              alt="Robot"
-              draggable={false}
-              style={{ transform: SPRITE_TRANSFORM[facing] }}
-            />
-          )}
-        </div>,
-      );
-    }
-  }
+  const boxTrack = useRef<BoxTrack>({ puzzleId: "", nextId: 0, boxes: [] });
+  const trackedBoxes = trackBoxes(boxTrack.current, puzzle.id, boxes);
+
+  const tilePercent = (cols.tile / VIEW_SIZE) * 100;
+  const slotStyle = (cell: Cell): CSSProperties => {
+    const [cx, cy] = cellCenter(cell, cols, rows);
+    return {
+      left: `${(cx / VIEW_SIZE) * 100}%`,
+      top: `${(cy / VIEW_SIZE) * 100}%`,
+      width: `${tilePercent}%`,
+    };
+  };
 
   const screenStyle = {
-    "--cols": puzzle.width,
-    "--rows": puzzle.height,
-    "--grid-inset": `${(GRID_ORIGIN / VIEW_SIZE) * 100}%`,
-    "--grid-size": `${(GRID_SIZE / VIEW_SIZE) * 100}%`,
-    "--grid-pad": `${(GRID_LINE / VIEW_SIZE) * 100}%`,
-    "--grid-gap": `${(GRID_LINE / GRID_CONTENT) * 100}%`,
     "--grid-opacity": gridOpacity,
   } as CSSProperties;
 
   return (
     <div className="screen" style={screenStyle}>
-      <ScreenArt puzzle={puzzle} boxes={boxes} cols={cols} rows={rows} wireStyle={wireStyle} />
+      <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} wireStyle={wireStyle} />
 
-      <div className="board">{cells}</div>
+      <div className="pieces" key={puzzle.id}>
+        {trackedBoxes.map(({ id, pos }) => {
+          const onTarget = targetKeys.has(toKey(pos));
+          return (
+            <div key={`box-${id}`} className="piece-slot" style={slotStyle(pos)}>
+              <img
+                className={onTarget ? "piece box on-target" : "piece box"}
+                src={onTarget ? boxLitSprite : boxSprite}
+                alt={onTarget ? "Box on target" : "Box"}
+                draggable={false}
+              />
+            </div>
+          );
+        })}
+        <div className="piece-slot" style={slotStyle(robot)}>
+          <img
+            className="piece robot"
+            src={robotSprite}
+            alt="Robot"
+            draggable={false}
+            style={{ transform: SPRITE_TRANSFORM[facing] }}
+          />
+        </div>
+      </div>
 
       {crtMode === "realistic" && (
         <div className="crt crt-realistic" aria-hidden="true">
