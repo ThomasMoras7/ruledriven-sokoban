@@ -183,8 +183,6 @@ def _condition_holds(
         return behind in boxes
     if condition == "target_behind":
         return behind in puzzle.targets
-    if condition == "box_on_target":
-        return any(box in puzzle.targets for box in boxes)
     if condition == "box_ahead_on_target":
         return ahead in boxes and ahead in puzzle.targets
     if condition == "always":

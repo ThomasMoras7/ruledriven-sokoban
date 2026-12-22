@@ -181,15 +181,6 @@ def test_wall_behind_condition() -> None:
     assert free_behind.frames[1].action == "move"
 
 
-def test_box_on_target_condition() -> None:
-    puzzle = parse_layout(("#######", "#R *bT#", "#######"), id="box-on-target", name="Box on target")
-    ruleset = Ruleset(rules=(Rule(when="box_on_target", then="wait"),))
-
-    result = run(puzzle, ruleset, max_ticks=1)
-
-    assert result.frames[1].action == "wait"
-
-
 def test_box_ahead_on_target_condition() -> None:
     puzzle = parse_layout(("########", "#R* bT #", "########"), id="box-ahead-target", name="Box ahead on target")
     ruleset = Ruleset(rules=(Rule(when="box_ahead_on_target", then="turn_left"),))

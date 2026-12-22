@@ -20,7 +20,7 @@ function parseLeaf(clause: Clause): Leaf {
   if (isCountCondition(leaf)) {
     return { subject: "boxes_on_target_at_least", direction: "ahead", count: leaf.boxes_on_target_at_least, negated };
   }
-  if (leaf === "box_on_target" || leaf === "box_ahead_on_target" || leaf === "always") {
+  if (leaf === "box_ahead_on_target" || leaf === "always") {
     return { subject: leaf, direction: "ahead", count: 1, negated };
   }
   const separator = leaf.lastIndexOf("_");

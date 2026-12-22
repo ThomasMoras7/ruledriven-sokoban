@@ -33,10 +33,15 @@ def test_rule_limit_is_enforced() -> None:
         Ruleset(rules=tuple(Rule(when="always", then="move") for _ in range(21)))
 
 
-def test_new_rule_options_are_accepted() -> None:
-    rule = Rule(when="box_on_target", then="turn_around")
+def test_atomic_rule_options_are_accepted() -> None:
+    rule = Rule(when="box_ahead_on_target", then="turn_around")
 
-    assert rule.to_dict() == {"when": "box_on_target", "then": "turn_around"}
+    assert rule.to_dict() == {"when": "box_ahead_on_target", "then": "turn_around"}
+
+
+def test_removed_box_on_target_is_rejected() -> None:
+    with pytest.raises(InvalidRuleset, match="Unknown condition 'box_on_target'"):
+        Rule(when="box_on_target", then="turn_around")
 
 
 def test_starter_ruleset_has_priority_order() -> None:

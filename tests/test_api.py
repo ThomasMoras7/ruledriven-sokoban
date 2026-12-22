@@ -39,7 +39,6 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "wall_behind",
         "box_behind",
         "target_behind",
-        "box_on_target",
         "box_ahead_on_target",
         "always",
     }
@@ -54,7 +53,6 @@ def test_catalog_lists_the_rule_vocabulary() -> None:
         "box",
         "target",
         "wall",
-        "box_on_target",
         "box_ahead_on_target",
         "boxes_on_target_at_least",
         "always",
