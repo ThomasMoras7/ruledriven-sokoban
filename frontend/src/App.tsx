@@ -11,6 +11,13 @@ import type { Catalog, DailyPuzzle, Difficulty, Frame, Rule, Ruleset, RunResult 
 
 const TICK_DELAY_MS = 320;
 
+const TARGET_COLORS = {
+  olive: { label: "Green (base)", value: "#858713" },
+  box: { label: "Box orange", value: "#edaa52" },
+} as const;
+
+type TargetColorName = keyof typeof TARGET_COLORS;
+
 function messageOf(caught: unknown): string {
   return caught instanceof Error ? caught.message : "The run failed.";
 }
@@ -27,6 +34,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [crt, setCrt] = useState(true);
+  const [tintBoxes, setTintBoxes] = useState(true);
+  const [targetColorName, setTargetColorName] = useState<TargetColorName>("olive");
+  const targetColor = TARGET_COLORS[targetColorName].value;
 
   useEffect(() => {
     let cancelled = false;
@@ -267,7 +277,7 @@ export default function App() {
         <main className="layout">
           <section className="panel">
             <div className="board-wrap">
-              <Board puzzle={puzzle} frame={frame} crt={crt} />
+              <Board puzzle={puzzle} frame={frame} crt={crt} tintBoxes={tintBoxes} targetColor={targetColor} />
             </div>
 
             <ul className="legend">
@@ -278,7 +288,7 @@ export default function App() {
                 <img className="swatch swatch-box" src={batterySprite} alt="" /> Box
               </li>
               <li>
-                <span className="swatch swatch-target" /> Target
+                <span className="swatch swatch-target" style={{ background: targetColor }} /> Target
               </li>
             </ul>
 
@@ -329,6 +339,30 @@ export default function App() {
               activeIndex={frame?.rule_index ?? null}
               onChange={changeRules}
             />
+          </section>
+
+          <section className="panel dev-panel">
+            <h2>Dev</h2>
+            <div className="dev-controls">
+              <label className="dev-field">
+                <input
+                  type="checkbox"
+                  checked={tintBoxes}
+                  onChange={(event) => setTintBoxes(event.target.checked)}
+                />
+                Tint boxes on target
+              </label>
+              <label className="dev-field">
+                Target colour
+                <select
+                  value={targetColorName}
+                  onChange={(event) => setTargetColorName(event.target.value as TargetColorName)}
+                >
+                  <option value="olive">{TARGET_COLORS.olive.label}</option>
+                  <option value="box">{TARGET_COLORS.box.label}</option>
+                </select>
+              </label>
+            </div>
           </section>
         </main>
       ) : (

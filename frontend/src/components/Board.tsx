@@ -27,7 +27,6 @@ const GRID_LINE = 4.6;
 const GRID_COLOR = "#83ceca";
 const RELIEF_BG = "#003f48";
 const RELIEF_LINE = "#007578";
-const WIRE_COLOR = "#858713";
 const WIRE_WIDTH = 7;
 const WALL_OUTLINE = 8;
 
@@ -258,14 +257,52 @@ function wirePaths(puzzle: Puzzle, boxes: Set<string>, cols: Grid, rows: Grid): 
   return wires;
 }
 
+// The lit target and its wires pulse toward a slightly lighter and more
+// saturated version of the chosen target colour.
+function pulseColors(hex: string) {
+  const channel = (start: number) => parseInt(hex.slice(start, start + 2), 16) / 255;
+  const r = channel(1);
+  const g = channel(3);
+  const b = channel(5);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const delta = max - min;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (delta !== 0) {
+    if (max === r) h = ((g - b) / delta) % 6;
+    else if (max === g) h = (b - r) / delta + 2;
+    else h = (r - g) / delta + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  const peakS = Math.min(1, s + 0.15);
+  const peakL = Math.min(1, l + 0.07);
+  const c = (1 - Math.abs(2 * peakL - 1)) * peakS;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = peakL - c / 2;
+  let rgb: [number, number, number];
+  if (h < 60) rgb = [c, x, 0];
+  else if (h < 120) rgb = [x, c, 0];
+  else if (h < 180) rgb = [0, c, x];
+  else if (h < 240) rgb = [0, x, c];
+  else if (h < 300) rgb = [x, 0, c];
+  else rgb = [c, 0, x];
+  const bytes = rgb.map((value) => Math.round((value + m) * 255));
+  const peak = `#${bytes.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+  return { base: hex, peak, glow: `rgba(${bytes[0]}, ${bytes[1]}, ${bytes[2]}, 0.8)` };
+}
+
 type ArtProps = {
   puzzle: Puzzle;
   boxes: Set<string>;
   cols: Grid;
   rows: Grid;
+  targetColor: string;
 };
 
-function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
+function ScreenArt({ puzzle, boxes, cols, rows, targetColor }: ArtProps) {
   const walls = wallShapes(puzzle.walls, cols, rows);
   const wires = wirePaths(puzzle, boxes, cols, rows);
   const viewTransform = `translate(${VIEW_OFFSET} ${VIEW_OFFSET}) scale(${VIEW_SCALE})`;
@@ -305,7 +342,7 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
               y={GRID_ORIGIN + GRID_LINE + y * rows.step}
               width={cols.tile}
               height={rows.tile}
-              fill={WIRE_COLOR}
+              fill={targetColor}
             />
           ))}
         </g>
@@ -325,7 +362,7 @@ function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
         />
 
         {wires.length > 0 && (
-          <g className="wires" fill="none" stroke={WIRE_COLOR} strokeWidth={WIRE_WIDTH} strokeLinecap="butt" strokeLinejoin="miter">
+          <g className="wires" fill="none" stroke={targetColor} strokeWidth={WIRE_WIDTH} strokeLinecap="butt" strokeLinejoin="miter">
             {wires.map(({ key, d }) => (
               <path key={key} className="wire" pathLength={1} d={d} />
             ))}
@@ -417,14 +454,22 @@ type Props = {
   puzzle: Puzzle;
   frame: Frame | null;
   crt: boolean;
+  tintBoxes: boolean;
+  targetColor: string;
 };
 
-export function Board({ puzzle, frame, crt }: Props) {
+export function Board({ puzzle, frame, crt, tintBoxes, targetColor }: Props) {
   const robot = frame?.robot ?? puzzle.robot;
   const facing = frame?.facing ?? puzzle.facing;
   const boxes = frame?.boxes ?? puzzle.boxes;
   const boxSet = new Set(boxes.map(toKey));
   const targetKeys = new Set(puzzle.targets.map(toKey));
+  const pulse = pulseColors(targetColor);
+  const screenStyle = {
+    "--target-base": pulse.base,
+    "--target-peak": pulse.peak,
+    "--target-glow": pulse.glow,
+  } as CSSProperties;
   const cols = gridMetrics(puzzle.width);
   const rows = gridMetrics(puzzle.height);
 
@@ -443,8 +488,8 @@ export function Board({ puzzle, frame, crt }: Props) {
   };
 
   return (
-    <div className="screen">
-      <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} />
+    <div className="screen" style={screenStyle}>
+      <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} targetColor={targetColor} />
 
       <div className={snap ? "pieces snap" : "pieces"} key={puzzle.id}>
         {trackedBoxes.map(({ id, pos }) => {
@@ -459,7 +504,7 @@ export function Board({ puzzle, frame, crt }: Props) {
                   draggable={false}
                 />
                 <img
-                  className={onTarget ? "piece box box-lit lit" : "piece box box-lit"}
+                  className={onTarget && tintBoxes ? "piece box box-lit lit" : "piece box box-lit"}
                   src={batteryLitSprite}
                   alt=""
                   aria-hidden="true"

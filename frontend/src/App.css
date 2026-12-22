@@ -259,24 +259,24 @@ h2 {
 @keyframes glow-pulse {
   0%,
   100% {
-    stroke: #858713;
-    filter: drop-shadow(0 0 0 rgba(166, 180, 10, 0));
+    stroke: var(--target-base, #858713);
+    filter: drop-shadow(0 0 0 var(--target-glow, rgba(177, 181, 9, 0.8)));
   }
   50% {
-    stroke: #a6b40a;
-    filter: drop-shadow(0 0 5px rgba(166, 180, 10, 0.75));
+    stroke: var(--target-peak, #b1b509);
+    filter: drop-shadow(0 0 5px var(--target-glow, rgba(177, 181, 9, 0.8)));
   }
 }
 
 @keyframes target-pulse {
   0%,
   100% {
-    fill: #858713;
-    filter: drop-shadow(0 0 0 rgba(166, 180, 10, 0));
+    fill: var(--target-base, #858713);
+    filter: drop-shadow(0 0 0 var(--target-glow, rgba(177, 181, 9, 0.8)));
   }
   50% {
-    fill: #a6b40a;
-    filter: drop-shadow(0 0 7px rgba(166, 180, 10, 0.85));
+    fill: var(--target-peak, #b1b509);
+    filter: drop-shadow(0 0 7px var(--target-glow, rgba(177, 181, 9, 0.8)));
   }
 }
 
@@ -374,6 +374,36 @@ h2 {
 .swatch-target {
   border-radius: 0;
   background: #858713;
+}
+
+.dev-panel {
+  grid-column: 1 / -1;
+}
+
+.dev-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin-top: 12px;
+}
+
+.dev-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dev-field select {
+  width: auto;
+  min-width: 110px;
+}
+
+.dev-field input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .controls {
