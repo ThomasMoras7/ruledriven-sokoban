@@ -257,42 +257,13 @@ function wirePaths(puzzle: Puzzle, boxes: Set<string>, cols: Grid, rows: Grid): 
   return wires;
 }
 
-// The lit target and its wires pulse toward a slightly lighter and more
-// saturated version of the chosen target colour.
-function pulseColors(hex: string) {
-  const channel = (start: number) => parseInt(hex.slice(start, start + 2), 16) / 255;
-  const r = channel(1);
-  const g = channel(3);
-  const b = channel(5);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const delta = max - min;
-  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
-  let h = 0;
-  if (delta !== 0) {
-    if (max === r) h = ((g - b) / delta) % 6;
-    else if (max === g) h = (b - r) / delta + 2;
-    else h = (r - g) / delta + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  const peakS = Math.min(1, s + 0.15);
-  const peakL = Math.min(1, l + 0.07);
-  const c = (1 - Math.abs(2 * peakL - 1)) * peakS;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = peakL - c / 2;
-  let rgb: [number, number, number];
-  if (h < 60) rgb = [c, x, 0];
-  else if (h < 120) rgb = [x, c, 0];
-  else if (h < 180) rgb = [0, c, x];
-  else if (h < 240) rgb = [0, x, c];
-  else if (h < 300) rgb = [x, 0, c];
-  else rgb = [c, 0, x];
-  const bytes = rgb.map((value) => Math.round((value + m) * 255));
-  const peak = `#${bytes.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
-  return { base: hex, peak, glow: `rgba(${bytes[0]}, ${bytes[1]}, ${bytes[2]}, 0.8)` };
-}
+// A target palette: base colour, lighter and more saturated pulse peak, and
+// the pulse glow. The pulse colours are exposed as CSS variables on .screen.
+export type TargetPalette = {
+  value: string;
+  peak: string;
+  glow: string;
+};
 
 type ArtProps = {
   puzzle: Puzzle;
@@ -455,20 +426,19 @@ type Props = {
   frame: Frame | null;
   crt: boolean;
   tintBoxes: boolean;
-  targetColor: string;
+  target: TargetPalette;
 };
 
-export function Board({ puzzle, frame, crt, tintBoxes, targetColor }: Props) {
+export function Board({ puzzle, frame, crt, tintBoxes, target }: Props) {
   const robot = frame?.robot ?? puzzle.robot;
   const facing = frame?.facing ?? puzzle.facing;
   const boxes = frame?.boxes ?? puzzle.boxes;
   const boxSet = new Set(boxes.map(toKey));
   const targetKeys = new Set(puzzle.targets.map(toKey));
-  const pulse = pulseColors(targetColor);
   const screenStyle = {
-    "--target-base": pulse.base,
-    "--target-peak": pulse.peak,
-    "--target-glow": pulse.glow,
+    "--target-base": target.value,
+    "--target-peak": target.peak,
+    "--target-glow": target.glow,
   } as CSSProperties;
   const cols = gridMetrics(puzzle.width);
   const rows = gridMetrics(puzzle.height);
@@ -489,7 +459,7 @@ export function Board({ puzzle, frame, crt, tintBoxes, targetColor }: Props) {
 
   return (
     <div className="screen" style={screenStyle}>
-      <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} targetColor={targetColor} />
+      <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} targetColor={target.value} />
 
       <div className={snap ? "pieces snap" : "pieces"} key={puzzle.id}>
         {trackedBoxes.map(({ id, pos }) => {

@@ -12,8 +12,18 @@ import type { Catalog, DailyPuzzle, Difficulty, Frame, Rule, Ruleset, RunResult 
 const TICK_DELAY_MS = 320;
 
 const TARGET_COLORS = {
-  olive: { label: "Green (base)", value: "#858713" },
-  box: { label: "Box orange", value: "#edaa52" },
+  olive: {
+    label: "Green (base)",
+    value: "#858713",
+    peak: "#a6b40a",
+    glow: "rgba(166, 180, 10, 0.8)",
+  },
+  box: {
+    label: "Box orange",
+    value: "#edaa52",
+    peak: "#fcbb67",
+    glow: "rgba(252, 187, 103, 0.8)",
+  },
 } as const;
 
 type TargetColorName = keyof typeof TARGET_COLORS;
@@ -36,7 +46,8 @@ export default function App() {
   const [crt, setCrt] = useState(true);
   const [tintBoxes, setTintBoxes] = useState(true);
   const [targetColorName, setTargetColorName] = useState<TargetColorName>("olive");
-  const targetColor = TARGET_COLORS[targetColorName].value;
+  const target = TARGET_COLORS[targetColorName];
+  const targetColor = target.value;
 
   useEffect(() => {
     let cancelled = false;
@@ -277,7 +288,7 @@ export default function App() {
         <main className="layout">
           <section className="panel">
             <div className="board-wrap">
-              <Board puzzle={puzzle} frame={frame} crt={crt} tintBoxes={tintBoxes} targetColor={targetColor} />
+              <Board puzzle={puzzle} frame={frame} crt={crt} tintBoxes={tintBoxes} target={target} />
             </div>
 
             <ul className="legend">
