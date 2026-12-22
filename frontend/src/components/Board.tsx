@@ -216,6 +216,13 @@ export function Board({ puzzle, frame }: Props) {
       <ScreenArt puzzle={puzzle} cols={cols} rows={rows} />
 
       <div className="board">{cells}</div>
+
+      <div className="crt" aria-hidden="true">
+        <div className="crt-scanlines" />
+        <div className="crt-sweep" />
+        <div className="crt-flicker" />
+        <div className="crt-vignette" />
+      </div>
     </div>
   );
 }
