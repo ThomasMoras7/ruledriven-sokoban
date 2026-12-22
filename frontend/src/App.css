@@ -173,8 +173,7 @@ h2 {
 
 .wall-fill {
   fill: #00727b;
-  opacity: 0.5;
-  mix-blend-mode: multiply;
+  fill-opacity: 0.5;
 }
 
 .wire {
