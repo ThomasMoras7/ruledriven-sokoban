@@ -6,7 +6,6 @@ import robotSprite from "../assets/robot.png";
 import type { Cell, Facing, Frame, Puzzle } from "../types";
 
 export type CrtMode = "cartoon" | "realistic" | "off";
-export type WireStyle = "pulse" | "flux" | "spark";
 
 // Side facings keep the robot upright: east looks right, west is the mirrored
 // sprite. North and south rotate the original right-facing sprite.
@@ -25,10 +24,11 @@ const GRID_ORIGIN = 0;
 const GRID_SIZE = 640;
 const GRID_LINE = 4.6;
 const TARGET_SCALE = 0.94;
-const SCREEN_INSET = 28;
 const GRID_COLOR = "#83ceca";
 const RELIEF_BG = "#003f48";
 const RELIEF_LINE = "#007578";
+const WIRE_COLOR = "#858713";
+const WIRE_WIDTH = 7;
 
 // Relief tracing of assets/relief.png (425x412): seven separate curves with a
 // single uniform stroke each, projected over the 640x640 screen without
@@ -92,25 +92,90 @@ function wallShapes(walls: Cell[], cols: Grid, rows: Grid) {
   return { fills, outline: outline.join(" ") };
 }
 
-// Energy wires start at a powered target and leave the plateau by the nearest
-// edge, crossing the outer ring up to the screen bezel.
-function wirePaths(targets: Cell[], boxes: Set<string>, cols: Grid, rows: Grid): string[] {
-  const far = VIEW_SIZE - SCREEN_INSET;
-  const edge = GRID_ORIGIN + GRID_SIZE;
-  return targets
-    .filter(([x, y]) => boxes.has(`${x},${y}`))
-    .map(([x, y]) => {
-      const cx = GRID_ORIGIN + GRID_LINE + x * cols.step + cols.tile / 2;
-      const cy = GRID_ORIGIN + GRID_LINE + y * rows.step + rows.tile / 2;
-      const routes = [
-        { distance: cx - GRID_ORIGIN, d: `M ${cx} ${cy} L ${SCREEN_INSET} ${cy}` },
-        { distance: edge - cx, d: `M ${cx} ${cy} L ${far} ${cy}` },
-        { distance: cy - GRID_ORIGIN, d: `M ${cx} ${cy} L ${cx} ${SCREEN_INSET}` },
-        { distance: edge - cy, d: `M ${cx} ${cy} L ${cx} ${far}` },
-      ];
-      routes.sort((a, b) => a.distance - b.distance);
-      return routes[0].d;
-    });
+function seededRandom(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function catmullRomPath(points: [number, number][]): string {
+  const pts = [points[0], ...points, points[points.length - 1]];
+  const fmt = (value: number) => value.toFixed(1);
+  let d = `M ${fmt(points[0][0])} ${fmt(points[0][1])}`;
+  for (let i = 1; i < pts.length - 2; i += 1) {
+    const p0 = pts[i - 1];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C ${fmt(c1x)} ${fmt(c1y)} ${fmt(c2x)} ${fmt(c2y)} ${fmt(p2[0])} ${fmt(p2[1])}`;
+  }
+  return d;
+}
+
+// Energy wires leave a powered target as two (sometimes three) winding curves
+// toward the screen edges. The seed only depends on the target cell, so a wire
+// keeps the same shape and only plays its draw-in once when it mounts.
+function wirePaths(targets: Cell[], boxes: Set<string>, cols: Grid, rows: Grid): { key: string; d: string }[] {
+  const wires: { key: string; d: string }[] = [];
+  for (const target of targets) {
+    const key = toKey(target);
+    if (!boxes.has(key)) {
+      continue;
+    }
+    const [cx, cy] = cellCenter(target, cols, rows);
+    const rand = seededRandom(((target[0] + 1) * 374761393 + (target[1] + 1) * 668265263) >>> 0);
+    const count = rand() < 0.35 ? 3 : 2;
+    const edges = [0, 1, 2, 3];
+    for (let i = edges.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      [edges[i], edges[j]] = [edges[j], edges[i]];
+    }
+    for (let route = 0; route < count; route += 1) {
+      const edge = edges[route];
+      const along = 20 + rand() * (VIEW_SIZE - 40);
+      let ex: number;
+      let ey: number;
+      if (edge === 0) {
+        ex = 0;
+        ey = along;
+      } else if (edge === 1) {
+        ex = VIEW_SIZE;
+        ey = along;
+      } else if (edge === 2) {
+        ex = along;
+        ey = 0;
+      } else {
+        ex = along;
+        ey = VIEW_SIZE;
+      }
+      const dx = ex - cx;
+      const dy = ey - cy;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const points: [number, number][] = [[cx, cy]];
+      for (let k = 1; k <= 3; k += 1) {
+        const t = k / 4;
+        const offset = (k % 2 === 1 ? 1 : -1) * (26 + rand() * 38);
+        points.push([
+          Math.min(VIEW_SIZE - 8, Math.max(8, cx + dx * t + nx * offset)),
+          Math.min(VIEW_SIZE - 8, Math.max(8, cy + dy * t + ny * offset)),
+        ]);
+      }
+      points.push([ex, ey]);
+      wires.push({ key: `${key}-${route}`, d: catmullRomPath(points) });
+    }
+  }
+  return wires;
 }
 
 type ArtProps = {
@@ -118,10 +183,9 @@ type ArtProps = {
   boxes: Set<string>;
   cols: Grid;
   rows: Grid;
-  wireStyle: WireStyle;
 };
 
-function ScreenArt({ puzzle, boxes, cols, rows, wireStyle }: ArtProps) {
+function ScreenArt({ puzzle, boxes, cols, rows }: ArtProps) {
   const targetSize = cols.tile * TARGET_SCALE;
   const targetInset = (cols.tile - targetSize) / 2;
   const walls = wallShapes(puzzle.walls, cols, rows);
@@ -167,12 +231,9 @@ function ScreenArt({ puzzle, boxes, cols, rows, wireStyle }: ArtProps) {
       <path className="wall-outline" d={walls.outline} fill="none" stroke={GRID_COLOR} strokeWidth="5" strokeLinecap="square" />
 
       {wires.length > 0 && (
-        <g className={`wires wire-${wireStyle}`} fill="none">
-          {wires.map((d, index) => (
-            <g key={index}>
-              <path className="wire-base" d={d} />
-              <path className="wire-flow" d={d} />
-            </g>
+        <g className="wires" fill="none" stroke={WIRE_COLOR} strokeWidth={WIRE_WIDTH} strokeLinecap="round">
+          {wires.map(({ key, d }) => (
+            <path key={key} className="wire" pathLength={1} d={d} />
           ))}
         </g>
       )}
@@ -236,11 +297,10 @@ type Props = {
   puzzle: Puzzle;
   frame: Frame | null;
   crtMode: CrtMode;
-  wireStyle: WireStyle;
   gridOpacity: number;
 };
 
-export function Board({ puzzle, frame, crtMode, wireStyle, gridOpacity }: Props) {
+export function Board({ puzzle, frame, crtMode, gridOpacity }: Props) {
   const robot = frame?.robot ?? puzzle.robot;
   const facing = frame?.facing ?? puzzle.facing;
   const boxes = frame?.boxes ?? puzzle.boxes;
@@ -268,7 +328,7 @@ export function Board({ puzzle, frame, crtMode, wireStyle, gridOpacity }: Props)
 
   return (
     <div className="screen" style={screenStyle}>
-      <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} wireStyle={wireStyle} />
+      <ScreenArt puzzle={puzzle} boxes={boxSet} cols={cols} rows={rows} />
 
       <div className="pieces" key={puzzle.id}>
         {trackedBoxes.map(({ id, pos }) => {

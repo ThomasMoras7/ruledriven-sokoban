@@ -165,58 +165,21 @@ h2 {
   opacity: var(--grid-opacity, 0.3);
 }
 
-.grid-lines {
-  opacity: var(--grid-opacity, 0.3);
-}
-
 .wall-fill {
   fill: #00727b;
   opacity: 0.5;
   mix-blend-mode: multiply;
 }
 
-.wires .wire-base {
-  stroke: rgba(131, 206, 202, 0.32);
-  stroke-width: 6;
+.wire {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: wire-draw 0.9s ease-out forwards;
 }
 
-.wires .wire-flow {
-  stroke: #d6fbf7;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 3px rgba(147, 217, 212, 0.9));
-}
-
-.wire-pulse .wire-flow {
-  stroke-dasharray: 26 74;
-  animation: wire-run-pulse 1.2s linear infinite;
-}
-
-.wire-flux .wire-flow {
-  stroke-dasharray: 8 8;
-  animation: wire-run-flux 0.4s linear infinite;
-}
-
-.wire-spark .wire-flow {
-  stroke-dasharray: 52 148;
-  animation: wire-run-spark 1.8s linear infinite;
-}
-
-@keyframes wire-run-pulse {
+@keyframes wire-draw {
   to {
-    stroke-dashoffset: -100;
-  }
-}
-
-@keyframes wire-run-flux {
-  to {
-    stroke-dashoffset: -16;
-  }
-}
-
-@keyframes wire-run-spark {
-  to {
-    stroke-dashoffset: -200;
+    stroke-dashoffset: 0;
   }
 }
 

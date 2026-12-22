@@ -4,7 +4,7 @@ import "./App.css";
 import boxSprite from "./assets/box.png";
 import robotSprite from "./assets/robot.png";
 import { fetchCatalog, fetchDailyPuzzle, fetchStarterRuleset, runRuleset } from "./api";
-import { Board, type CrtMode, type WireStyle } from "./components/Board";
+import { Board, type CrtMode } from "./components/Board";
 import { RulesEditor } from "./components/RulesEditor";
 import type { Catalog, DailyPuzzle, Difficulty, Rule, Ruleset, RunResult } from "./types";
 
@@ -26,7 +26,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [crtMode, setCrtMode] = useState<CrtMode>("cartoon");
-  const [wireStyle, setWireStyle] = useState<WireStyle>("pulse");
   const [gridOpacity, setGridOpacity] = useState(0.3);
 
   useEffect(() => {
@@ -192,7 +191,7 @@ export default function App() {
         <main className="layout">
           <section className="panel">
             <div className="board-wrap">
-              <Board puzzle={puzzle} frame={frame} crtMode={crtMode} wireStyle={wireStyle} gridOpacity={gridOpacity} />
+              <Board puzzle={puzzle} frame={frame} crtMode={crtMode} gridOpacity={gridOpacity} />
             </div>
 
             <ul className="legend">
@@ -265,14 +264,6 @@ export default function App() {
                   <option value="cartoon">Cartoon</option>
                   <option value="realistic">Realistic</option>
                   <option value="off">Off</option>
-                </select>
-              </label>
-              <label className="dev-field">
-                Wire
-                <select value={wireStyle} onChange={(event) => setWireStyle(event.target.value as WireStyle)}>
-                  <option value="pulse">Pulse</option>
-                  <option value="flux">Flux</option>
-                  <option value="spark">Spark</option>
                 </select>
               </label>
               <label className="dev-field">
