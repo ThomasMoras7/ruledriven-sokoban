@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 import "./App.css";
+import boxSprite from "./assets/box.png";
+import robotSprite from "./assets/robot.png";
 import { fetchCatalog, fetchDailyPuzzle, fetchStarterRuleset, runRuleset } from "./api";
 import { Board } from "./components/Board";
 import { RulesEditor } from "./components/RulesEditor";
@@ -192,13 +194,13 @@ export default function App() {
 
             <ul className="legend">
               <li>
-                <span className="swatch robot-swatch">→</span> Robot
+                <img className="swatch swatch-robot" src={robotSprite} alt="" /> Robot
               </li>
               <li>
-                <span className="swatch box-swatch" /> Box
+                <img className="swatch swatch-box" src={boxSprite} alt="" /> Box
               </li>
               <li>
-                <span className="swatch target-swatch" /> Target
+                <span className="swatch swatch-target" /> Target
               </li>
             </ul>
 
