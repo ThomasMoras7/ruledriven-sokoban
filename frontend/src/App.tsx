@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import "./App.css";
 import batterySprite from "./assets/battery.png";
@@ -6,7 +6,8 @@ import robotSprite from "./assets/robot.png";
 import { fetchCatalog, fetchDailyPuzzle, fetchStarterRuleset, runRuleset } from "./api";
 import { Board } from "./components/Board";
 import { RulesEditor } from "./components/RulesEditor";
-import type { Catalog, DailyPuzzle, Difficulty, Rule, Ruleset, RunResult } from "./types";
+import { playSound } from "./sound";
+import type { Catalog, DailyPuzzle, Difficulty, Frame, Rule, Ruleset, RunResult } from "./types";
 
 const TICK_DELAY_MS = 320;
 
@@ -69,6 +70,47 @@ export default function App() {
   const frame = result?.frames[frameIndex] ?? null;
   const finished = result !== null && frameIndex >= result.frames.length - 1;
 
+  const prevFrameRef = useRef<Frame | null>(null);
+  const prevResultRef = useRef<RunResult | null>(null);
+  const wonPlayedRef = useRef(false);
+
+  useEffect(() => {
+    if (result !== prevResultRef.current) {
+      prevResultRef.current = result;
+      prevFrameRef.current = result?.frames[0] ?? null;
+      wonPlayedRef.current = false;
+    }
+    const prev = prevFrameRef.current;
+    prevFrameRef.current = frame;
+    if (!frame || !prev || !puzzle || result === null) {
+      return;
+    }
+    const pushed =
+      frame.boxes.length !== prev.boxes.length ||
+      frame.boxes.some((cell, index) => cell[0] !== prev.boxes[index][0] || cell[1] !== prev.boxes[index][1]);
+    const moved =
+      frame.robot[0] !== prev.robot[0] || frame.robot[1] !== prev.robot[1] || frame.facing !== prev.facing;
+    if (pushed) {
+      playSound("push");
+      const targets = new Set(puzzle.targets.map(([x, y]) => `${x},${y}`));
+      const onTarget = (cells: [number, number][]) => cells.filter(([x, y]) => targets.has(`${x},${y}`)).length;
+      if (onTarget(frame.boxes) > onTarget(prev.boxes)) {
+        // The mint box and its pop start after the 240ms slide.
+        window.setTimeout(() => playSound("target"), 240);
+      }
+    } else if (moved) {
+      playSound("step");
+    }
+  }, [frame, result, puzzle]);
+
+  useEffect(() => {
+    if (!result || !finished || result.status !== "won" || wonPlayedRef.current) {
+      return;
+    }
+    wonPlayedRef.current = true;
+    playSound("win");
+  }, [result, finished]);
+
   function currentRuleset(): Ruleset {
     return { name: "Custom", version: 1, rules };
   }
@@ -120,6 +162,7 @@ export default function App() {
   }
 
   function togglePlay() {
+    playSound("click");
     if (playing) {
       setPlaying(false);
       return;
@@ -135,6 +178,7 @@ export default function App() {
     if (playing || !puzzle) {
       return;
     }
+    playSound("click");
     setError(null);
     try {
       if (!result) {
@@ -150,6 +194,7 @@ export default function App() {
   }
 
   function reset() {
+    playSound("click");
     setResult(null);
     setFrameIndex(0);
     setPlaying(false);
@@ -158,12 +203,14 @@ export default function App() {
 
   function loadStarterRules() {
     if (starterRules.length > 0) {
+      playSound("click");
       changeRules(starterRules);
     }
   }
 
   function loadSolutionRules() {
     if (puzzle?.solution_ruleset) {
+      playSound("click");
       changeRules(puzzle.solution_ruleset.rules);
     }
   }
