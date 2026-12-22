@@ -6,7 +6,7 @@ import robotSprite from "./assets/robot.png";
 import { fetchCatalog, fetchDailyPuzzle, fetchStarterRuleset, runRuleset } from "./api";
 import { Board } from "./components/Board";
 import { RulesEditor } from "./components/RulesEditor";
-import { playSound } from "./sound";
+import { playSound, type SoundName } from "./sound";
 import type { Catalog, DailyPuzzle, Difficulty, Frame, Rule, Ruleset, RunResult } from "./types";
 
 const TICK_DELAY_MS = 320;
@@ -73,12 +73,31 @@ export default function App() {
   const prevFrameRef = useRef<Frame | null>(null);
   const prevResultRef = useRef<RunResult | null>(null);
   const wonPlayedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+  const targetScheduledRef = useRef(false);
+
+  function clearScheduledSounds() {
+    timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    timersRef.current = [];
+  }
+
+  function scheduleSound(name: SoundName, delay: number) {
+    const timer = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((id) => id !== timer);
+      playSound(name);
+    }, delay);
+    timersRef.current.push(timer);
+  }
+
+  useEffect(() => () => clearScheduledSounds(), []);
 
   useEffect(() => {
     if (result !== prevResultRef.current) {
       prevResultRef.current = result;
       prevFrameRef.current = result?.frames[0] ?? null;
       wonPlayedRef.current = false;
+      targetScheduledRef.current = false;
+      clearScheduledSounds();
     }
     const prev = prevFrameRef.current;
     prevFrameRef.current = frame;
@@ -90,16 +109,20 @@ export default function App() {
       frame.boxes.some((cell, index) => cell[0] !== prev.boxes[index][0] || cell[1] !== prev.boxes[index][1]);
     const moved =
       frame.robot[0] !== prev.robot[0] || frame.robot[1] !== prev.robot[1] || frame.facing !== prev.facing;
+    targetScheduledRef.current = false;
     if (pushed) {
       playSound("push");
       const targets = new Set(puzzle.targets.map(([x, y]) => `${x},${y}`));
       const onTarget = (cells: [number, number][]) => cells.filter(([x, y]) => targets.has(`${x},${y}`)).length;
       if (onTarget(frame.boxes) > onTarget(prev.boxes)) {
         // The mint box and its pop start after the 240ms slide.
-        window.setTimeout(() => playSound("target"), 240);
+        targetScheduledRef.current = true;
+        scheduleSound("target", 240);
       }
     } else if (moved) {
       playSound("step");
+    } else if (frame.action === "move") {
+      playSound("bump");
     }
   }, [frame, result, puzzle]);
 
@@ -108,7 +131,8 @@ export default function App() {
       return;
     }
     wonPlayedRef.current = true;
-    playSound("win");
+    // Wait for the last slide (and its target chime) before the win sound.
+    scheduleSound("win", targetScheduledRef.current ? 440 : 240);
   }, [result, finished]);
 
   function currentRuleset(): Ruleset {
