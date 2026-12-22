@@ -1,15 +1,32 @@
-"""Seeded generator: open rooms with sparse pillars and verified solution rulesets."""
+"""Seeded generator: procedural hook-chain blueprints built from local units.
+
+An archetype is written in robot-local coordinates: ``a`` counts cells forward
+from the robot origin and ``b`` counts cells to its right. Each box unit is
+sampled on the fly. A hooked box (``d1 > 0``) is pushed sideways on ``1 + d1``
+cells, then forward on ``d2`` cells onto a target off both axes; a straight box
+(``d1 = 0``) is pushed forward on ``d2`` cells and is only compatible as the
+first unit. Each unit adds three functional walls and the next unit starts in a
+frame rotated by 90°. Boxes and targets sit on distinct rows and columns for
+each group. The minimum number of hooked boxes is 0/1/2 for easy/medium/hard,
+with at least one hooked box per puzzle.
+
+Each attempt picks a facing, a hook family (right or left), a hook count and
+samples the unit parameters from declared ranges. The chain is built and
+validated locally unit by unit, rejecting the attempt at the first invalid cell.
+The robot start is then drawn from the interior cells compatible with the chain;
+the placed blueprint is checked against the solution ruleset, completed with
+walls that block the wall followers and fill the room, and finally checked with
+the BFS lower bound.
+"""
 
 from __future__ import annotations
 
 import random
 from dataclasses import dataclass
 from datetime import date
-from itertools import combinations
-from typing import Any
 
-from ruledriven_sokoban.engine import run
-from ruledriven_sokoban.puzzle import Cell, Puzzle
+from ruledriven_sokoban.engine import RunResult, run
+from ruledriven_sokoban.puzzle import FACINGS, Cell, Puzzle
 from ruledriven_sokoban.ruleset import WALL_FOLLOWERS, Condition, Rule, Ruleset
 from ruledriven_sokoban.solver import SolverLimit, solve
 
@@ -20,36 +37,54 @@ class Difficulty:
     width: int
     height: int
     boxes: int
-    pillars: int
+    walls: int
     min_solution: int
-    push_distance: int
+    min_hooks: int
 
 
 DIFFICULTIES: dict[str, Difficulty] = {
-    "easy": Difficulty("easy", 7, 7, 1, 1, 4, 2),
-    "medium": Difficulty("medium", 8, 8, 2, 2, 8, 3),
-    "hard": Difficulty("hard", 9, 9, 3, 4, 12, 3),
+    "easy": Difficulty("easy", 7, 7, 1, 6, 4, 0),
+    "medium": Difficulty("medium", 8, 8, 2, 10, 8, 1),
+    "hard": Difficulty("hard", 9, 9, 3, 16, 12, 2),
 }
+MIN_HOOKS_PER_PUZZLE = 1
 ARCHETYPES: dict[str, tuple[str, ...]] = {
-    "easy": ("lane", "pillar"),
-    "medium": ("lane", "corner", "shuttle"),
-    "hard": ("shuttle", "zigzag"),
+    "easy": ("hook-right", "hook-left"),
+    "medium": ("chain-right", "chain-left"),
+    "hard": ("chain3-right", "chain3-left"),
 }
-MAX_ATTEMPTS = 40
-GENERATOR_VERSION = 5
+ARCHETYPE_SIGNS: dict[str, int] = {
+    "hook-right": 1,
+    "hook-left": -1,
+    "chain-right": 1,
+    "chain-left": -1,
+    "chain3-right": 1,
+    "chain3-left": -1,
+}
+MAX_ATTEMPTS = 2000
+MAX_BLOCK_WALLS = 6
+GENERATOR_VERSION = 8
 HARD_FEATURES = frozenset({"all", "any", "not", "count"})
 
-_MIRROR_CONDITION = {
-    "box_left": "box_right",
-    "box_right": "box_left",
-    "target_left": "target_right",
-    "target_right": "target_left",
-    "wall_left": "wall_right",
-    "wall_right": "wall_left",
-    "wall_behind": "wall_behind",
+# Parameter ranges compatible with the five-rule hook solution.
+# Easy fits longer first hooks; medium/hard chains need compact first units.
+_FIRST_HOOK_RANGES: dict[str, tuple[tuple[int, ...], tuple[int, ...]]] = {
+    "easy": ((0, 1, 2, 3), (1, 2, 3)),
+    "medium": ((0, 1), (1, 2)),
+    "hard": ((0, 1), (1, 2)),
 }
-_MIRROR_ACTION = {"turn_left": "turn_right", "turn_right": "turn_left"}
-_MIRROR_FACING = {"N": "S", "S": "N", "E": "E", "W": "W"}
+_FIRST_STRAIGHT_A0 = (0, 1)
+_D2 = (1, 2)
+_SECOND_A0 = (1, 2, 3)
+_SECOND_D1 = (1, 2)
+_SECOND_MIN_A0_D1 = 3
+_THIRD_A0 = 1
+_THIRD_D1 = (2, 3)
+_THIRD_D2 = 1
+
+_FORWARD: dict[str, Cell] = {"N": (0, -1), "E": (1, 0), "S": (0, 1), "W": (-1, 0)}
+_RIGHT: dict[str, Cell] = {"N": (1, 0), "E": (0, 1), "S": (-1, 0), "W": (0, -1)}
+_NEIGHBOURS: tuple[Cell, ...] = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
 @dataclass(frozen=True)
@@ -80,209 +115,232 @@ def generate(day: date, difficulty: str) -> Puzzle:
     raise RuntimeError(f"Could not generate a {difficulty} puzzle for {day}.")
 
 
-def _column_sets(width: int, count: int) -> list[tuple[int, ...]]:
-    """Box columns, at least two cells apart so side sensors stay quiet on return."""
-    cells = range(1, width - 1)
-    return [
-        combo
-        for combo in combinations(cells, count)
-        if all(b - a >= 2 for a, b in zip(combo, combo[1:]))
-    ]
+def _inside_grid(cell: Cell, width: int, height: int) -> bool:
+    x, y = cell
+    return 0 <= x < width and 0 <= y < height
 
 
-def _left_sets(x0: int, count: int) -> list[tuple[int, ...]]:
-    return [
-        combo
-        for combo in combinations(range(1, x0), count)
-        if all(b - a >= 2 for a, b in zip(combo, combo[1:]))
-    ]
+def _interior(cell: Cell, spec: Difficulty) -> bool:
+    x, y = cell
+    return 1 <= x <= spec.width - 2 and 1 <= y <= spec.height - 2
 
 
-def _lane(columns: tuple[int, ...], box_count: int, distance: int) -> Blueprint:
-    if box_count == 1:
-        rules = (
-            Rule(when="box_right", then="turn_right"),
-            Rule(when="always", then="move"),
+def _hook_rules(sign: int, boxes: int) -> tuple[Rule, ...]:
+    if boxes == 3:
+        first = Rule(
+            when={
+                "all": [
+                    "box_ahead_on_target",
+                    {"not": {"boxes_on_target_at_least": boxes}},
+                ]
+            },
+            then="turn_around",
         )
     else:
-        rules = (
-            Rule(when="box_ahead_on_target", then="turn_around"),
-            Rule(when={"any": ["box_right", "wall_ahead"]}, then="turn_right"),
+        first = Rule(when="box_ahead_on_target", then="turn_around")
+    if sign == 1:
+        return (
+            first,
+            Rule(when={"all": ["box_left", "wall_right"]}, then="turn_left"),
+            Rule(when={"any": ["box_right", "wall_left"]}, then="turn_right"),
+            Rule(when="wall_ahead", then="turn_left"),
             Rule(when="always", then="move"),
         )
-    return Blueprint(
-        robot=(1, 1),
-        facing="E",
-        boxes=frozenset((x, 2) for x in columns),
-        targets=frozenset((x, 2 + distance) for x in columns),
-        solution=Ruleset(name="Solution", rules=rules),
-    )
-
-
-def _corner(start: int, box_count: int, distance: int) -> Blueprint:
-    boxes = {(start, 2)} | {(start + i, 2) for i in range(1, box_count)}
-    targets = {(start, 2 + distance)} | {
-        (start + i + distance, 2) for i in range(1, box_count)
-    }
-    rules = (
-        Rule(when="box_ahead_on_target", then="turn_around"),
-        Rule(
-            when={"all": ["box_right", {"not": {"boxes_on_target_at_least": 1}}]},
-            then="turn_right",
-        ),
-        Rule(
-            when={"all": ["box_right", {"boxes_on_target_at_least": 1}]},
-            then="turn_right",
-        ),
-        Rule(when="always", then="move"),
-    )
-    return Blueprint(
-        robot=(1, 1),
-        facing="E",
-        boxes=frozenset(boxes),
-        targets=frozenset(targets),
-        solution=Ruleset(name="Solution", rules=rules),
-    )
-
-
-def _pillar(column: int, box_count: int, distance: int) -> Blueprint:
-    boxes = {(column + 1 + i, 2) for i in range(box_count)}
-    targets = {(column + 1 + distance + i, 2) for i in range(box_count)}
-    rules = (
-        Rule(when="box_left", then="turn_left"),
+    return (
+        first,
+        Rule(when={"all": ["box_right", "wall_left"]}, then="turn_right"),
+        Rule(when={"any": ["box_left", "wall_right"]}, then="turn_left"),
         Rule(when="wall_ahead", then="turn_right"),
         Rule(when="always", then="move"),
     )
+
+
+def _relative_geometry(
+    facing: str, sign: int, params: tuple[tuple[int, int, int], ...]
+) -> tuple[set[Cell], set[Cell], set[Cell]] | None:
+    """Build and validate a chain relative to the robot origin (0, 0)."""
+    origin = (0, 0)
+    u = _FORWARD[facing]
+    v = _RIGHT[facing]
+    boxes: set[Cell] = set()
+    targets: set[Cell] = set()
+    walls: set[Cell] = set()
+    box_rows: set[int] = set()
+    box_cols: set[int] = set()
+    target_rows: set[int] = set()
+    target_cols: set[int] = set()
+    for a0, d1, d2 in params:
+        def add(a: int, b: int) -> Cell:
+            return (
+                origin[0] + a * u[0] + b * v[0],
+                origin[1] + a * u[1] + b * v[1],
+            )
+
+        box = add(a0, sign)
+        target = add(a0 + d2, sign * (1 + d1))
+        unit_walls = [
+            add(a0 + 1, sign * d1),
+            add(a0 - 2, sign * d1),
+            add(a0 - 2, sign * (d1 + 1)),
+        ]
+        if box == origin or target == origin or box == target:
+            return None
+        if box in boxes or box in targets or box in walls:
+            return None
+        if target in boxes or target in targets or target in walls:
+            return None
+        if box[0] in box_cols or box[1] in box_rows:
+            return None
+        if target[0] in target_cols or target[1] in target_rows:
+            return None
+        for wall in unit_walls:
+            if wall == origin or wall == box or wall == target:
+                return None
+            if wall in boxes or wall in targets:
+                return None
+        boxes.add(box)
+        targets.add(target)
+        walls.update(unit_walls)
+        box_rows.add(box[1])
+        box_cols.add(box[0])
+        target_rows.add(target[1])
+        target_cols.add(target[0])
+        origin = add(a0 - 1, sign * (1 + d1))
+        u, v = (sign * v[0], sign * v[1]), (-sign * u[0], -sign * u[1])
+    return boxes, targets, walls
+
+
+def _blueprint(
+    robot: Cell,
+    facing: str,
+    spec: Difficulty,
+    sign: int,
+    boxes: set[Cell],
+    targets: set[Cell],
+    walls: set[Cell],
+) -> Blueprint:
+    def shift(cell: Cell) -> Cell:
+        return robot[0] + cell[0], robot[1] + cell[1]
+
     return Blueprint(
-        robot=(1, 1),
-        facing="E",
-        boxes=frozenset(boxes),
-        targets=frozenset(targets),
-        solution=Ruleset(name="Solution", rules=rules),
-        walls=frozenset({(column + 1, 1)}),
+        robot=robot,
+        facing=facing,
+        boxes=frozenset(shift(cell) for cell in boxes),
+        targets=frozenset(shift(cell) for cell in targets),
+        solution=Ruleset(name="Solution", rules=_hook_rules(sign, spec.boxes)),
+        walls=frozenset(shift(cell) for cell in walls),
     )
 
 
-def _shuttle(x0: int, columns: tuple[int, ...], distance: int) -> Blueprint:
-    rules = (
-        Rule(when="box_ahead_on_target", then="turn_around"),
-        Rule(
-            when={"all": ["wall_ahead", {"not": {"boxes_on_target_at_least": 1}}]},
-            then="turn_right",
-        ),
-        Rule(when={"any": ["box_left", "wall_ahead"]}, then="turn_left"),
-        Rule(when="box_right", then="turn_right"),
-        Rule(when="always", then="move"),
-    )
-    return Blueprint(
-        robot=(x0, 1),
-        facing="N",
-        boxes=frozenset((x, 2) for x in columns),
-        targets=frozenset((x, 2 + distance) for x in columns),
-        solution=Ruleset(name="Solution", rules=rules),
-    )
+def _chain_from_params(
+    robot: Cell,
+    facing: str,
+    spec: Difficulty,
+    sign: int,
+    params: tuple[tuple[int, int, int], ...],
+) -> Blueprint | None:
+    """Build a chain from sampled params and reject at the first invalid cell."""
+    geometry = _relative_geometry(facing, sign, params)
+    if geometry is None:
+        return None
+    boxes, targets, walls = geometry
+    for dx, dy in boxes | targets:
+        if not _interior((robot[0] + dx, robot[1] + dy), spec):
+            return None
+    for dx, dy in walls:
+        if not _inside_grid((robot[0] + dx, robot[1] + dy), spec.width, spec.height):
+            return None
+    return _blueprint(robot, facing, spec, sign, boxes, targets, walls)
 
 
-def _zigzag(x0: int, left: int, right_one: int, right_two: int, distance: int) -> Blueprint:
-    rules = (
-        Rule(when="box_ahead_on_target", then="turn_around"),
-        Rule(
-            when={"all": ["wall_ahead", {"boxes_on_target_at_least": 2}]},
-            then="turn_right",
-        ),
-        Rule(
-            when={"all": ["wall_ahead", {"not": {"boxes_on_target_at_least": 1}}]},
-            then="turn_right",
-        ),
-        Rule(when={"any": ["box_left", "wall_ahead"]}, then="turn_left"),
-        Rule(when="box_right", then="turn_right"),
-        Rule(when="always", then="move"),
-    )
-    return Blueprint(
-        robot=(x0, 1),
-        facing="N",
-        boxes=frozenset((x, 2) for x in (left, right_one, right_two)),
-        targets=frozenset((x, 2 + distance) for x in (left, right_one, right_two)),
-        solution=Ruleset(name="Solution", rules=rules),
-    )
-
-
-def _zigzag_choices(width: int) -> list[tuple[int, int, int, int]]:
-    return [
-        (x0, left, right_one, right_two)
-        for x0 in range(2, width - 2)
-        for left in range(1, x0)
-        for right_one in range(x0 + 1, width - 2)
-        for right_two in range(right_one + 2, width - 1)
-    ]
-
-
-def _mirror_condition(condition: Condition) -> Condition:
-    if isinstance(condition, str):
-        return _MIRROR_CONDITION.get(condition, condition)
-    mirrored: dict[str, Any] = {}
-    for key, value in condition.items():
-        if key in ("all", "any"):
-            mirrored[key] = [_mirror_condition(clause) for clause in value]
-        elif key == "not":
-            mirrored[key] = _mirror_condition(value)
+def _sample_params(
+    spec: Difficulty, rng: random.Random
+) -> tuple[tuple[int, int, int], ...] | None:
+    min_hooks = max(MIN_HOOKS_PER_PUZZLE, spec.min_hooks)
+    hook_count = rng.randint(min_hooks, spec.boxes)
+    hook_units = set(range(spec.boxes))
+    if hook_count < spec.boxes:
+        # A straight box is only compatible as the first unit of a chain.
+        hook_units.discard(0)
+    params: list[tuple[int, int, int]] = []
+    for index in range(spec.boxes):
+        if index == 0:
+            if index in hook_units:
+                a0_choices, d1_choices = _FIRST_HOOK_RANGES[spec.name]
+                a0 = rng.choice(a0_choices)
+                d1 = rng.choice(d1_choices)
+            else:
+                a0 = rng.choice(_FIRST_STRAIGHT_A0)
+                d1 = 0
+            d2 = rng.choice(_D2)
+        elif index == 1:
+            if index not in hook_units:
+                return None
+            a0 = rng.choice(_SECOND_A0)
+            d1 = rng.choice(_SECOND_D1)
+            if a0 + d1 < _SECOND_MIN_A0_D1:
+                return None
+            d2 = rng.choice(_D2)
         else:
-            mirrored[key] = value
-    return mirrored
+            if index not in hook_units:
+                return None
+            a0 = _THIRD_A0
+            d1 = rng.choice(_THIRD_D1)
+            d2 = _THIRD_D2
+        params.append((a0, d1, d2))
+    return tuple(params)
 
 
-def _reflect_y(blueprint: Blueprint, height: int) -> Blueprint:
-    def reflect(cell: Cell) -> Cell:
-        return cell[0], height - 1 - cell[1]
+def _place_local_chain(
+    facing: str,
+    spec: Difficulty,
+    sign: int,
+    params: tuple[tuple[int, int, int], ...],
+    rng: random.Random,
+) -> Blueprint | None:
+    """Build the chain locally, then place its start in the grid interior."""
+    geometry = _relative_geometry(facing, sign, params)
+    if geometry is None:
+        return None
+    boxes, targets, walls = geometry
+    min_x, max_x = 1, spec.width - 2
+    min_y, max_y = 1, spec.height - 2
+    for dx, dy in boxes | targets:
+        min_x = max(min_x, 1 - dx)
+        max_x = min(max_x, spec.width - 2 - dx)
+        min_y = max(min_y, 1 - dy)
+        max_y = min(max_y, spec.height - 2 - dy)
+    for dx, dy in walls:
+        min_x = max(min_x, -dx)
+        max_x = min(max_x, spec.width - 1 - dx)
+        min_y = max(min_y, -dy)
+        max_y = min(max_y, spec.height - 1 - dy)
+    if min_x > max_x or min_y > max_y:
+        return None
+    robot = (rng.randint(min_x, max_x), rng.randint(min_y, max_y))
+    return _blueprint(robot, facing, spec, sign, boxes, targets, walls)
 
-    rules = tuple(
-        Rule(
-            when=_mirror_condition(rule.when),
-            then=_MIRROR_ACTION.get(rule.then, rule.then),
-        )
-        for rule in blueprint.solution.rules
-    )
-    return Blueprint(
-        robot=reflect(blueprint.robot),
-        facing=_MIRROR_FACING[blueprint.facing],
-        boxes=frozenset(reflect(cell) for cell in blueprint.boxes),
-        targets=frozenset(reflect(cell) for cell in blueprint.targets),
-        solution=Ruleset(name=blueprint.solution.name, rules=rules),
-        walls=frozenset(reflect(cell) for cell in blueprint.walls),
-    )
+
+def _hook_chain(
+    facing: str,
+    spec: Difficulty,
+    rng: random.Random,
+    sign: int,
+) -> Blueprint | None:
+    """Sample box units on the fly, validate locally, then place the chain."""
+    params = _sample_params(spec, rng)
+    if params is None:
+        return None
+    return _place_local_chain(facing, spec, sign, params, rng)
 
 
-def _build_blueprint(spec: Difficulty, rng: random.Random) -> Blueprint:
-    kind = rng.choice(ARCHETYPES[spec.name])
-    distance = spec.push_distance
-    if kind == "lane":
-        columns = rng.choice(_column_sets(spec.width, spec.boxes))
-        blueprint = _lane(columns, spec.boxes, distance)
-    elif kind == "pillar":
-        column = rng.choice(
-            range(1, spec.width - spec.boxes - distance - 1)
-        )
-        blueprint = _pillar(column, spec.boxes, distance)
-    elif kind == "corner":
-        start = rng.choice(range(1, spec.width - spec.boxes - distance))
-        blueprint = _corner(start, spec.boxes, distance)
-    elif kind == "shuttle":
-        x0 = rng.choice(
-            [
-                candidate
-                for candidate in range(2, spec.width - 2)
-                if _left_sets(candidate, spec.boxes - 1)
-            ]
-        )
-        left = rng.choice(_left_sets(x0, spec.boxes - 1))
-        right = rng.choice(range(x0 + 1, spec.width - 1))
-        blueprint = _shuttle(x0, left + (right,), distance)
-    else:
-        x0, left, right_one, right_two = rng.choice(_zigzag_choices(spec.width))
-        blueprint = _zigzag(x0, left, right_one, right_two, distance)
-    if not rng.choice((True, False)):
-        blueprint = _reflect_y(blueprint, spec.height)
-    return blueprint
+def _build_blueprint(
+    spec: Difficulty, kind: str, facing: str, rng: random.Random
+) -> Blueprint | None:
+    sign = ARCHETYPE_SIGNS.get(kind)
+    if sign is None:
+        raise ValueError(f"Unknown archetype: {kind}.")
+    return _hook_chain(facing, spec, rng, sign)
 
 
 def _condition_features(condition: Condition) -> set[str]:
@@ -328,49 +386,156 @@ def _puzzle(day: date, spec: Difficulty, blueprint: Blueprint, walls: frozenset[
     )
 
 
+def _border(spec: Difficulty) -> frozenset[Cell]:
+    return frozenset(
+        (x, y)
+        for x in range(spec.width)
+        for y in range(spec.height)
+        if x in (0, spec.width - 1) or y in (0, spec.height - 1)
+    )
+
+
+def _used_cells(blueprint: Blueprint, result: RunResult) -> set[Cell]:
+    used = {blueprint.robot} | set(blueprint.boxes) | set(blueprint.targets)
+    for frame in result.frames:
+        used.add(frame.robot)
+        used.update(frame.boxes)
+    return used
+
+
+def _interior_count(walls: set[Cell], spec: Difficulty) -> int:
+    return sum(1 for cell in walls if _interior(cell, spec))
+
+
+def _block_followers(
+    day: date,
+    spec: Difficulty,
+    blueprint: Blueprint,
+    walls: set[Cell],
+    result: RunResult,
+    rng: random.Random,
+) -> tuple[set[Cell], RunResult] | None:
+    """Add walls on a winning wall follower path until both followers lose."""
+    for _ in range(MAX_BLOCK_WALLS):
+        puzzle = _puzzle(day, spec, blueprint, frozenset(walls))
+        winner = next(
+            (follower for follower in WALL_FOLLOWERS if run(puzzle, follower).status == "won"),
+            None,
+        )
+        if winner is None:
+            return walls, result
+        if _interior_count(walls, spec) >= spec.walls:
+            return None
+        follower_run = run(puzzle, winner)
+        used = _used_cells(blueprint, result)
+        path: list[Cell] = []
+        for frame in follower_run.frames:
+            cell = frame.robot
+            if (
+                cell not in path
+                and _interior(cell, spec)
+                and cell not in walls
+                and cell not in used
+            ):
+                path.append(cell)
+        placed = False
+        while path:
+            cell = rng.choice(path)
+            path.remove(cell)
+            trial = walls | {cell}
+            trial_result = run(
+                _puzzle(day, spec, blueprint, frozenset(trial)), blueprint.solution
+            )
+            if trial_result.status == "won":
+                walls = trial
+                result = trial_result
+                placed = True
+                break
+        if not placed:
+            return None
+    return None
+
+
+def _add_parasite_walls(
+    day: date,
+    spec: Difficulty,
+    blueprint: Blueprint,
+    walls: set[Cell],
+    result: RunResult,
+    rng: random.Random,
+) -> tuple[set[Cell], RunResult] | None:
+    """Grow the wall density up to the difficulty target without breaking the solution."""
+    target = spec.walls
+    if _interior_count(walls, spec) >= target:
+        return walls, result
+    used = _used_cells(blueprint, result)
+    pool = [
+        (x, y)
+        for x in range(1, spec.width - 1)
+        for y in range(1, spec.height - 1)
+        if (x, y) not in walls and (x, y) not in used
+    ]
+    rng.shuffle(pool)
+    while _interior_count(walls, spec) < target and pool:
+        adjacent = [
+            cell
+            for cell in pool
+            if any(
+                (cell[0] + dx, cell[1] + dy) in walls for dx, dy in _NEIGHBOURS
+            )
+        ]
+        candidates = adjacent if adjacent and rng.random() < 0.6 else pool
+        cell = rng.choice(candidates)
+        pool.remove(cell)
+        trial = walls | {cell}
+        trial_puzzle = _puzzle(day, spec, blueprint, frozenset(trial))
+        trial_result = run(trial_puzzle, blueprint.solution)
+        if trial_result.status != "won":
+            continue
+        if any(run(trial_puzzle, follower).status == "won" for follower in WALL_FOLLOWERS):
+            continue
+        walls = trial
+        result = trial_result
+        used = _used_cells(blueprint, result)
+        pool = [candidate for candidate in pool if candidate not in used]
+    if _interior_count(walls, spec) < target:
+        return None
+    return walls, result
+
+
 def _attempt(day: date, spec: Difficulty, rng: random.Random) -> Puzzle | None:
-    blueprint = _build_blueprint(spec, rng)
+    # 1. Facing and archetype, then a locally built chain placed on the grid.
+    facing = rng.choice(FACINGS)
+    kind = rng.choice(ARCHETYPES[spec.name])
+    blueprint = _build_blueprint(spec, kind, facing, rng)
+    if blueprint is None:
+        return None
     features = _solution_features(blueprint.solution)
     if spec.name == "medium" and not features:
         return None
     if spec.name == "hard" and not HARD_FEATURES <= features:
         return None
 
-    width, height = spec.width, spec.height
-    border = frozenset(
-        (x, y)
-        for x in range(width)
-        for y in range(height)
-        if x in (0, width - 1) or y in (0, height - 1)
-    )
-    base_walls = border | blueprint.walls
-    base = _puzzle(day, spec, blueprint, base_walls)
+    walls = set(_border(spec)) | set(blueprint.walls)
+    base = _puzzle(day, spec, blueprint, frozenset(walls))
     result = run(base, blueprint.solution)
-    if result.status != "won":
+    if result.status != "won" or base.is_won(base.boxes):
         return None
 
-    extra_pillars = spec.pillars - len(blueprint.walls)
-    walls = set(base_walls)
-    if extra_pillars > 0:
-        used = {blueprint.robot} | set(blueprint.boxes) | set(blueprint.targets)
-        for frame in result.frames:
-            used.add(frame.robot)
-            used.update(frame.boxes)
-        candidates = [
-            (x, y)
-            for x in range(1, width - 1)
-            for y in range(1, height - 1)
-            if (x, y) not in used and (x, y) not in walls
-        ]
-        if len(candidates) < extra_pillars:
-            return None
-        walls.update(rng.sample(candidates, extra_pillars))
+    # 4-5. Check the wall followers and add walls that block them.
+    blocked = _block_followers(day, spec, blueprint, walls, result, rng)
+    if blocked is None:
+        return None
+    walls, result = blocked
+    # More parasite walls: density and rooms, tested against the solution.
+    filled = _add_parasite_walls(day, spec, blueprint, walls, result, rng)
+    if filled is None:
+        return None
+    walls, _ = filled
 
+    # 6. Final BFS lower bound. The solution and both followers were already
+    # checked on the final wall set by the wall steps above.
     puzzle = _puzzle(day, spec, blueprint, frozenset(walls))
-    if run(puzzle, blueprint.solution).status != "won":
-        return None
-    if any(run(puzzle, follower).status == "won" for follower in WALL_FOLLOWERS):
-        return None
     try:
         moves = solve(puzzle)
     except SolverLimit:
