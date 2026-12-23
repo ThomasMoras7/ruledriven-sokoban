@@ -13,8 +13,11 @@ docs/validation-*.png
 # Local technical presentation (not shared)
 docs/presentation-technique.html
 
-# Freebuff Desktop workspace data
-.freebuff/
+# Agent skills (installed locally)
+.agents/
+.claude/skills/
+.opencode/
+skills-lock.json
 
 # Python
 __pycache__/

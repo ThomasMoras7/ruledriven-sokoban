@@ -1,5 +1,7 @@
 .git
-.freebuff
+.agents
+.claude
+.opencode
 .venv
 **/__pycache__
 **/.pytest_cache
