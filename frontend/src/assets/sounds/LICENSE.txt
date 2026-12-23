@@ -6,7 +6,7 @@ Sources:
 
 File mapping:
 - click.ogg = click_001.ogg (Interface Sounds)
-- target.ogg = shield-up.ogg (SpritePilot Sound Effects Pack, Sci-Fi group; CC0 1.0, https://spritepilot.com/free-game-assets/sound-effects/scifi)
+- target.ogg = shield-up.ogg (SpritePilot Sound Effects Pack, Sci-Fi group; CC0 1.0, https://spritepilot.com/free-game-assets/sound-effects/scifi), edited: synthesized electric spark crackle added at the start and a 0.85 s cosine fade-out to zero at the end
 - win.ogg = confirmation_004.ogg (Interface Sounds)
 - step-1.ogg = footstep_concrete_000.ogg (Impact Sounds)
 - step-2.ogg = footstep_concrete_001.ogg (Impact Sounds)
